@@ -116,7 +116,11 @@ export const memberships = pgTable(
     userId: ref()
       .notNull()
       .references(() => users.id),
+    // What Discord gives them, brought up to date by every sync.
     role: membershipRole().notNull(),
+    // What an admin of the group added by hand. The higher of the two counts, so
+    // read a member's role with roleOf and not from either column.
+    givenRole: membershipRole(),
   },
   (t) => [
     primaryKey({ columns: [t.groupId, t.userId] }),

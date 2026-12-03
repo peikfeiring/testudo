@@ -63,7 +63,7 @@ Every record belongs to a group, and a group belongs to one gameworld. That sing
 | Map village | Coordinates, name, owner, alliance, population | Imported from the gameworld's public map export. Verify the export's address and format in phase 0 |
 | User | Discord identity | No passwords stored |
 | Group | An alliance on one gameworld, its Discord server and channel settings | The tenant boundary |
-| Membership | User in a group, with a role: member, def leader or admin | Roles map from Discord roles |
+| Membership | User in a group, with a role: member, def leader or admin | Roles map from Discord roles, and an admin can add a higher one by hand |
 | Account | A Travian player on a gameworld | Several users can share one account, for duals and sitters |
 | Village | A village owned by a synced account | Links to its map village |
 | Capture | Page type, time, parser version, parsed payload | Audit trail and a way to reprocess after parser fixes |
@@ -79,6 +79,7 @@ Groups and membership follow these rules:
 
 - One Discord server can hold several groups, one per gameworld. Each has its own def channel and def leader role.
 - A user who is in a group's Discord server is a member of that group. Their role comes from Discord: Manage Server gives admin, the group's def leader role gives def leader, anyone else is a member. A group without a def leader role treats every member as a def leader.
+- A group's admin can add the def leader or admin role to somebody by hand, on the group's settings page. The higher of that and the Discord role counts, so a role added by hand never takes away what Discord gives. Nobody changes their own.
 - Anyone can sign in. Creating a group needs a right that the owner of the installation grants to a user, plus Manage Server on the Discord server. Taking the right away leaves existing groups working.
 - The bot does nothing in a Discord server that has no group.
 - A group's admin links it to its Travian alliance, picked from the alliances on the gameworld's map. The alliance's player count on the map is what "how much of the alliance is in Testudo" is measured against.
@@ -172,6 +173,7 @@ Web UI:
 - An owner-only page for granting and removing the right to create groups.
 - Group creation: an admin adds the bot to their Discord server, then picks that server, the gameworld, the def channel and, optionally, a def leader role.
 - A dashboard per group as the main page, with a group selector at the top: the drafts and open calls, and the alliance's status (members, synced accounts, how much of the alliance on the map is synced).
+- A settings page per group for its admins: who has which role, and adding one by hand.
 - On the dashboard, a member's own readiness as shields: the extension connected, and everything it reads for their accounts less than 24 hours old. Each new kind of capture adds a shield.
 - A page per call showing who sent what.
 - A form to create a call by hand from coordinates, landing time and amount.

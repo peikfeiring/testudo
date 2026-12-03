@@ -1,0 +1,1 @@
+ALTER TABLE "memberships" ADD COLUMN "given_role" "membership_role";

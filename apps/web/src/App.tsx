@@ -4,6 +4,7 @@ import { Call } from './Call.tsx'
 import { Dashboard } from './Dashboard.tsx'
 import { Formation, type Shield } from './Formation.tsx'
 import { Groups, type Conflict, type Group } from './Groups.tsx'
+import { GroupSettings } from './GroupSettings.tsx'
 import { NewCall } from './NewCall.tsx'
 import { go, Link, usePath } from './route.tsx'
 import { Settings } from './Settings.tsx'
@@ -105,7 +106,7 @@ export function App() {
   const locked = shields.filter((shield) => shield.locked).length
 
   const callId = /^\/calls\/(\d+)$/.exec(path)?.[1]
-  const groupPath = /^\/groups\/(\d+)(\/call)?$/.exec(path)
+  const groupPath = /^\/groups\/(\d+)(\/call|\/settings)?$/.exec(path)
   const withId = (id: string | null | undefined) =>
     groups?.find((candidate) => String(candidate.id) === id)
   // The dashboard at / shows the group chosen last time, or the first one.
@@ -196,6 +197,8 @@ export function App() {
               onChanged={(createdGroupId) => void groupsChanged(createdGroupId)}
             />
           </>
+        ) : user && group && groupPath?.[2] === '/settings' ? (
+          <GroupSettings group={group} userId={user.id} />
         ) : group && groupPath?.[2] ? (
           <NewCall group={group} />
         ) : group ? (

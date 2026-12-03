@@ -71,6 +71,14 @@ export function Dashboard({
         <div>
           <p className="eyebrow">
             {group.gameworld} · {ROLE_LABEL[group.role]}
+            {group.role === 'admin' && (
+              <>
+                {' · '}
+                <Link className="link" to={`/groups/${group.id}/settings`}>
+                  Group settings
+                </Link>
+              </>
+            )}
           </p>
           <h1 className="headline">{group.name}</h1>
         </div>

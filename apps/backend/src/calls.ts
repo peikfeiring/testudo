@@ -16,7 +16,7 @@ import {
   villages,
 } from './db/schema.ts'
 import { editCallMessage, sendCallMessage } from './discord.ts'
-import { syncMembershipsIfStale } from './memberships.ts'
+import { roleOf, syncMembershipsIfStale } from './memberships.ts'
 
 type SessionUser = NonNullable<Awaited<ReturnType<typeof sessionUser>>>
 
@@ -126,7 +126,7 @@ async function publishCall(callId: number, isNew = false) {
 const roleIn = async (groupId: number, userId: number) =>
   (
     await db
-      .select({ role: memberships.role })
+      .select({ role: roleOf })
       .from(memberships)
       .where(and(eq(memberships.groupId, groupId), eq(memberships.userId, userId)))
   )[0]?.role
@@ -135,7 +135,7 @@ const roleIn = async (groupId: number, userId: number) =>
 async function callAccess(userId: number, callId: number | null) {
   if (callId === null) return undefined
   const [row] = await db
-    .select({ call: defCalls, role: memberships.role })
+    .select({ call: defCalls, role: roleOf })
     .from(defCalls)
     .innerJoin(
       memberships,

@@ -1,5 +1,5 @@
 import { gameworldFromUrl } from '@testudo/parsers'
-import type { GroupStatus } from '@testudo/protocol'
+import type { GroupSettings, GroupStatus } from '@testudo/protocol'
 import { and, count, countDistinct, eq, gt, inArray, max, sum } from 'drizzle-orm'
 import { Hono } from 'hono'
 import { sessionUser } from './auth.ts'
@@ -11,11 +11,12 @@ import {
   groups,
   mapVillages,
   memberships,
+  users,
   villages,
 } from './db/schema.ts'
 import { botGuilds, botInviteUrl, guildMember, guildOptions } from './discord.ts'
 import { importStaleMaps } from './map/import.ts'
-import { syncMemberships } from './memberships.ts'
+import { roleOf, syncMemberships } from './memberships.ts'
 
 type SessionUser = NonNullable<Awaited<ReturnType<typeof sessionUser>>>
 
@@ -23,6 +24,7 @@ const canManage = async (guildId: string, user: SessionUser) =>
   (await guildMember(guildId, user.discordUserId))?.canManage ?? false
 
 const NOT_IN_GROUP = 'You are not in that group.'
+const NOT_ADMIN = 'Only an admin of the group can change its settings.'
 
 // The group, if the user is a member of it, with their role in it.
 async function groupOf(userId: number, groupId: number) {
@@ -32,7 +34,7 @@ async function groupOf(userId: number, groupId: number) {
       id: groups.id,
       gameworldId: groups.gameworldId,
       allianceId: groups.travianAllianceId,
-      role: memberships.role,
+      role: roleOf,
     })
     .from(groups)
     .innerJoin(memberships, eq(memberships.groupId, groups.id))
@@ -74,7 +76,7 @@ export const groupRoutes = new Hono<{ Variables: { user: SessionUser } }>()
         id: groups.id,
         name: groups.name,
         gameworld: gameworlds.host,
-        role: memberships.role,
+        role: roleOf,
       })
       .from(memberships)
       .innerJoin(groups, eq(groups.id, memberships.groupId))
@@ -174,6 +176,47 @@ export const groupRoutes = new Hono<{ Variables: { user: SessionUser } }>()
       .update(groups)
       .set({ travianAllianceId: allianceId as number | null })
       .where(eq(groups.id, group.id))
+    return c.body(null, 204)
+  })
+  .get('/groups/:groupId/settings', async (c) => {
+    const group = await groupOf(c.get('user').id, Number(c.req.param('groupId')))
+    if (!group) return c.json({ error: NOT_IN_GROUP }, 403)
+    if (group.role !== 'admin') return c.json({ error: NOT_ADMIN }, 403)
+    const people = await db
+      .select({
+        userId: users.id,
+        name: users.discordUsername,
+        discordRole: memberships.role,
+        givenRole: memberships.givenRole,
+      })
+      .from(memberships)
+      .innerJoin(users, eq(users.id, memberships.userId))
+      .where(eq(memberships.groupId, group.id))
+      .orderBy(users.discordUsername, users.id)
+    return c.json({ people } as GroupSettings)
+  })
+  .put('/groups/:groupId/people/:userId/role', async (c) => {
+    const group = await groupOf(c.get('user').id, Number(c.req.param('groupId')))
+    if (!group) return c.json({ error: NOT_IN_GROUP }, 403)
+    if (group.role !== 'admin') return c.json({ error: NOT_ADMIN }, 403)
+    const userId = Number(c.req.param('userId'))
+    // An admin by a role given here would otherwise be one click from locking themself out.
+    if (userId === c.get('user').id) {
+      return c.json({ error: 'You cannot change your own role.' }, 400)
+    }
+    const body = (await c.req.json().catch(() => null)) as { role?: unknown } | null
+    const role = body?.role
+    if (role !== null && role !== 'def_leader' && role !== 'admin') {
+      return c.json({ error: 'That is not a role that can be added.' }, 400)
+    }
+    const changed = Number.isInteger(userId)
+      ? await db
+          .update(memberships)
+          .set({ givenRole: role })
+          .where(and(eq(memberships.groupId, group.id), eq(memberships.userId, userId)))
+          .returning({ userId: memberships.userId })
+      : []
+    if (changed.length === 0) return c.json({ error: 'That person is not in this group.' }, 404)
     return c.body(null, 204)
   })
   .get('/discord/guilds', async (c) => {

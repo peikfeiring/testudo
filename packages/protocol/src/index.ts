@@ -36,6 +36,20 @@ export type DefCall = {
   pledges: { userId: number; user: string; response: 'sending' | 'cant_help' }[]
 }
 
+export type Role = 'member' | 'def_leader' | 'admin'
+
+// What a group's admins see on its settings page.
+export type GroupSettings = {
+  // Everyone in the group who has signed in or answered a call.
+  people: {
+    userId: number
+    name: string
+    discordRole: Role
+    // Added by an admin by hand. The higher of the two roles counts.
+    givenRole: 'def_leader' | 'admin' | null
+  }[]
+}
+
 // How much of a group Testudo knows about, for the dashboard.
 export type GroupStatus = {
   // People in the group who have signed in or answered a call.

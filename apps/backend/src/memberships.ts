@@ -1,7 +1,14 @@
-import { and, eq, notInArray } from 'drizzle-orm'
+import { and, eq, notInArray, sql } from 'drizzle-orm'
 import { db } from './db/client.ts'
 import { groups, memberships, users } from './db/schema.ts'
 import { guildMember } from './discord.ts'
+
+// A member's role: the higher of what Discord gives and what an admin added by hand.
+// Postgres orders the enum as it is declared (member, def_leader, admin), and
+// greatest() skips the null of a member nothing was added to.
+export const roleOf = sql<
+  (typeof memberships.$inferSelect)['role']
+>`greatest(${memberships.role}, ${memberships.givenRole})`
 
 // Brings a user's memberships in line with Discord: a member of a group's Discord
 // server is a member of the group, with a role taken from their Discord roles.

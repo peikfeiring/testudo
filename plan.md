@@ -79,11 +79,13 @@ Attribute every capture to the account shown on the page, not to the logged-in u
 
 Phase 0 ends when a blank version of every part runs end to end and the open decisions below are settled.
 
+Status: complete on 2026-12-03. Error reporting, backups and the two rally point samples moved to phase 1, under Carried over from phase 0.
+
 Owner tasks, not for the agent:
 
 - [ ] Ask Travian Customer Services whether a read-only extension as described in Hard constraints is allowed, and record the answer in this doc.
 - [ ] Create the Discord application and a test Discord server.
-- [ ] Save sample game pages for the parser tests: rally point with incoming attacks, rally point with outgoing reinforcements, village list. Remove anything personal first.
+- [x] Save a sample game page showing the village list.
 
 Agent tasks:
 
@@ -94,7 +96,7 @@ Agent tasks:
 - [x] Build the extension pairing flow: the member signs in on the web UI and the extension connects without pasting a key.
 - [x] Import map data for one gameworld and refresh it daily.
 - [x] Add an automated test that fails if the extension sends any request to a Travian host.
-- [ ] Set up deployment and error reporting.
+- [x] Set up deployment.
 
 Acceptance criteria:
 
@@ -105,6 +107,20 @@ Acceptance criteria:
 ## Phase 1: Def call MVP
 
 Phase 1 delivers one complete loop: an attack is seen, a call goes out in Discord, members send troops, and the call tracks itself to a close. Nothing outside that loop belongs in this phase.
+
+### Carried over from phase 0
+
+Owner tasks:
+
+- [ ] Save two rally point pages: one showing an incoming attack and one showing an outgoing reinforcement. The parsers for those two cannot be written without them. Build the rest of the phase first.
+- [ ] Turn on server backups before the alliance runs real calls.
+
+Agent tasks:
+
+- [ ] Set up error reporting with Sentry before members use the tool.
+- [ ] Add a nightly database dump to storage off the server, together with the backups.
+
+Saved game pages hold the owner's account details and stay out of the repository. The tests against them run only where the pages exist locally, so anonymise a set and commit it if continuous integration should cover real pages.
 
 ### The loop
 
@@ -223,8 +239,8 @@ Settled with the owner on 2026-12-03, except where marked pending.
 | Web UI | React and Vite single-page app, served by the backend | No second server |
 | Extension tooling | WXT | Chrome and Firefox builds from one source |
 | Sign-in | Discord only | Every member is assumed to have Discord. Roles and button clicks need the Discord identity anyway |
-| Hosting | One Hetzner VPS running Docker Compose, with Postgres on the same server and nightly off-server backups | Cheapest at one-alliance scale. Move to managed Postgres later |
-| Error reporting | Sentry for backend and web UI | Parser failures from the extension go to the tool's own backend |
+| Hosting | One Hetzner VPS running Docker Compose, with Postgres on the same server. Backups start in phase 1 | Cheapest at one-alliance scale. Move to managed Postgres later |
+| Error reporting | Sentry for backend and web UI, set up in phase 1 | Parser failures from the extension go to the tool's own backend |
 | Extension distribution before phase 5 | Unlisted store listings shared by link | Members install normally and get updates without a public launch |
 | Data retention | Delete a gameworld's data 30 days after it ends | Limits what is held and what can leak |
 | Product name | Testudo | Needed before store listings and the Discord application |

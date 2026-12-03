@@ -181,13 +181,9 @@ export const captures = pgTable('captures', {
   capturedAt: instant().notNull().defaultNow(),
 })
 
-export const defCallStatus = pgEnum('def_call_status', [
-  'draft',
-  'open',
-  'filled',
-  'landed',
-  'cancelled',
-])
+// A call is filled when the upkeep sent reaches the upkeep needed. That is worked out
+// from its reinforcements and never stored, so the two cannot disagree.
+export const defCallStatus = pgEnum('def_call_status', ['draft', 'open', 'landed', 'cancelled'])
 
 export const defCalls = pgTable('def_calls', {
   id: id(),

@@ -68,7 +68,7 @@ Every record belongs to a group, and a group belongs to one gameworld. That sing
 | Village | A village owned by a synced account | Links to its map village |
 | Capture | Page type, time, parser version, parsed payload | Audit trail and a way to reprocess after parser fixes |
 | Incoming attack | Target village, origin village, landing time, first seen | Deduplicated across repeated captures |
-| Def call | Target, landing time, amount needed, status, Discord message | Statuses: draft, open, filled, landed, cancelled |
+| Def call | Target, landing time, amount needed, status, Discord message | Statuses: draft, open, landed, cancelled. Filled is not a status: it follows from what has been sent |
 | Pledge | A member's "I'm sending" on a call | May exist without a matching reinforcement |
 | Reinforcement | Origin, destination, units, arrival time | Captured from the sender's game pages |
 | Troop snapshot | Units per village at a point in time | Added in phase 2 |
@@ -140,7 +140,7 @@ Saved game pages hold the owner's account details and stay out of the repository
 5. Members click "I'm sending" on the Discord message, then send troops in the game.
 6. The sender's extension reads the outgoing reinforcement on their next rally point view and the backend adds it to the call.
 7. The bot edits the same message as progress changes.
-8. The call closes when it is filled, when the attack lands, or when someone cancels it.
+8. The call closes when the attack lands or when someone cancels it. A filled call stays open until then, because troops already on their way still need recording.
 
 ### Scope
 

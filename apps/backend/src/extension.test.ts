@@ -72,6 +72,20 @@ test('pairs a signed-in member of a group, and the token stops working once revo
   expect((await status(token)).status).toBe(401)
 })
 
+test('keeps the five pairings a member made last, and drops the ones before', async () => {
+  const session = await signIn(discordUser)
+  const tokens: string[] = []
+  for (let pairing = 0; pairing < 6; pairing += 1) {
+    const pair = await app.request('/api/extension/pair', {
+      method: 'POST',
+      headers: { cookie: session },
+    })
+    tokens.push(((await pair.json()) as { token: string }).token)
+  }
+  expect((await status(tokens[0]!)).status).toBe(401)
+  for (const token of tokens.slice(1)) expect((await status(token)).status).toBe(200)
+})
+
 test('rejects an unknown or missing token', async () => {
   expect((await status('not-a-token')).status).toBe(401)
   expect((await app.request('/api/extension/status')).status).toBe(401)

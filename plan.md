@@ -88,7 +88,7 @@ Owner tasks, not for the agent:
 Agent tasks:
 
 - [x] Settle each item in Open decisions with the owner, then record the choice there.
-- [ ] Set up one repository holding the extension, backend, web UI, bot and a shared parsers package.
+- [x] Set up one repository holding the extension, backend, web UI, bot and a shared parsers package.
 - [ ] Create the database schema for the phase 1 entities in Data model.
 - [ ] Build Discord login for the web UI.
 - [ ] Build the extension pairing flow: the member signs in on the web UI and the extension connects without pasting a key.

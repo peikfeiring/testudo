@@ -16,6 +16,9 @@ importers:
       '@testudo/parsers':
         specifier: workspace:*
         version: link:../../packages/parsers
+      '@testudo/protocol':
+        specifier: workspace:*
+        version: link:../../packages/protocol
       discord.js:
         specifier: ^14.28.1
         version: 14.28.1
@@ -123,6 +126,9 @@ importers:
 
   packages/protocol:
     devDependencies:
+      '@testudo/parsers':
+        specifier: workspace:*
+        version: link:../parsers
       typescript:
         specifier: ^7.0.2
         version: 7.0.2

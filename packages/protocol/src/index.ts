@@ -1,4 +1,13 @@
+import type { OwnPlayer } from '@testudo/parsers'
+
 // Pairing messages, exchanged with window.postMessage on the web UI's own pages.
 // The web UI sends one without a token to ask the extension to announce itself.
 export type WebMessage = { from: 'testudo-web'; token?: string }
 export type ExtensionMessage = { from: 'testudo-extension'; paired: boolean }
+
+// What the extension sends to the backend after reading a game page.
+export type Capture = { gameworld: string; ownPlayer: OwnPlayer }
+
+export type IngestResult =
+  | { synced: true; group: string; account: string }
+  | { synced: false; reason: 'no_group' | 'account_not_on_map' }

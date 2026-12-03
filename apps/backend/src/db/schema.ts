@@ -55,6 +55,7 @@ export const users = pgTable('users', {
   discordUserId: text().notNull().unique(),
   discordUsername: text().notNull(),
   createdAt: instant().notNull().defaultNow(),
+  membershipsSyncedAt: instant(),
 })
 
 export const sessions = pgTable('sessions', {

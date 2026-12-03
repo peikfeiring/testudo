@@ -4,11 +4,13 @@ import { auth, sessionUser } from './auth.ts'
 import { env } from './env.ts'
 import { extension } from './extension.ts'
 import { groupRoutes } from './groups.ts'
+import { ingest } from './ingest.ts'
 
 export const app = new Hono()
   .get('/api/health', (c) => c.json({ ok: true }))
   .route('/api/auth', auth)
   .route('/api/extension', extension)
+  .route('/api/ingest', ingest)
   .route('/api', groupRoutes)
   .get('/api/me', async (c) => {
     const user = await sessionUser(c)

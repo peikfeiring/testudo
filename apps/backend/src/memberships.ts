@@ -1,6 +1,6 @@
 import { and, eq, notInArray } from 'drizzle-orm'
 import { db } from './db/client.ts'
-import { groups, memberships } from './db/schema.ts'
+import { groups, memberships, users } from './db/schema.ts'
 import { guildMember } from './discord.ts'
 
 // Brings a user's memberships in line with Discord: a member of a group's Discord
@@ -62,6 +62,22 @@ export async function syncMemberships(user: { id: number; discordUserId: string 
           set: { role: membership.role },
         })
     }
+    await tx.update(users).set({ membershipsSyncedAt: new Date() }).where(eq(users.id, user.id))
   })
   return conflicts
+}
+
+const FRESH_MS = 10 * 60 * 1000
+
+// Each sync asks Discord about the user, which is too slow and too rate-limited to
+// do on every request from the extension. So those requests accept memberships up
+// to ten minutes old, and that is how long a removed member can keep syncing.
+export async function syncMembershipsIfStale(user: { id: number; discordUserId: string }) {
+  const [row] = await db
+    .select({ syncedAt: users.membershipsSyncedAt })
+    .from(users)
+    .where(eq(users.id, user.id))
+  if (!row?.syncedAt || Date.now() - row.syncedAt.getTime() > FRESH_MS) {
+    await syncMemberships(user)
+  }
 }

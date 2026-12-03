@@ -14,6 +14,7 @@ FROM base
 ENV NODE_ENV=production
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY packages/parsers packages/parsers
+COPY packages/protocol packages/protocol
 COPY apps/backend apps/backend
 RUN pnpm install --frozen-lockfile --prod --filter @testudo/backend...
 COPY --from=web /app/apps/web/dist apps/web/dist

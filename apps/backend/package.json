@@ -13,6 +13,7 @@
   "dependencies": {
     "@hono/node-server": "^2.1.11",
     "@testudo/parsers": "workspace:*",
+    "@testudo/protocol": "workspace:*",
     "discord.js": "^14.28.1",
     "drizzle-orm": "^0.45.4",
     "hono": "^4.13.23",

@@ -43,6 +43,13 @@
       "when": 1796297085551,
       "tag": "0005_optional_def_leader_role",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796297489562,
+      "tag": "0006_memberships_synced_at",
+      "breakpoints": true
     }
   ]
 }

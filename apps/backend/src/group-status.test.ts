@@ -83,7 +83,7 @@ afterAll(async () => {
 })
 
 test('a group with nothing synced reports its members and no alliance', async () => {
-  expect(await read()).toEqual({ members: 2, accounts: [], alliance: null, alliances: [], mine: [] })
+  expect(await read()).toEqual({ members: 2, accounts: [], alliance: null, mine: [] })
 })
 
 test('only members of the group see its status', async () => {
@@ -133,14 +133,6 @@ test('a user is told when each of their own accounts was last read, and nobody e
     { account: 'Bera', captures: { villages: null } },
   ])
   expect((await read()).mine).toEqual([])
-})
-
-test('an admin is offered the alliances on the map, and a plain member is not', async () => {
-  expect((await read()).alliances).toEqual([
-    { id: 9, tag: 'GATE', players: 1 },
-    { id: 7, tag: 'WALL', players: 3 },
-  ])
-  expect(await read(other)).not.toHaveProperty('alliances')
 })
 
 test('once an admin has chosen the alliance, everyone sees how much of it is synced', async () => {

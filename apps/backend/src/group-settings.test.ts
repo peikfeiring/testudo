@@ -3,7 +3,7 @@ import { eq } from 'drizzle-orm'
 import { afterAll, beforeAll, expect, test, vi } from 'vitest'
 import { app } from './app.ts'
 import { db } from './db/client.ts'
-import { gameworlds, groups, users } from './db/schema.ts'
+import { gameworlds, groups, mapVillages, users } from './db/schema.ts'
 import { signIn } from './test/sign-in.ts'
 
 const run = crypto.randomUUID().slice(0, 8)
@@ -17,6 +17,7 @@ const outsider = { id: `outsider-${run}`, username: `ddd-${run}` }
 const everyone = [admin, secondAdmin, plain, outsider]
 const sessions: Record<string, string> = {}
 const ids: Record<string, number> = {}
+let worldId: number
 let groupId: number
 
 vi.mock('./discord.ts', () => ({
@@ -43,10 +44,11 @@ const give = (by: { id: string }, to: { id: string } | number, role: unknown) =>
 
 beforeAll(async () => {
   const [world] = await db.insert(gameworlds).values({ host, speed: 1 }).returning()
+  worldId = world!.id
   const [group] = await db
     .insert(groups)
     .values({
-      gameworldId: world!.id,
+      gameworldId: worldId,
       name: 'Shield',
       discordGuildId: GUILD,
       defChannelId: 'c',
@@ -70,10 +72,36 @@ afterAll(async () => {
 
 test('an admin sees the people in the group with their role from Discord', async () => {
   expect((await (await settings(admin)).json()) as GroupSettings).toEqual({
+    allianceId: null,
+    alliances: [],
     people: [
       { userId: ids[admin.id], name: admin.username, discordRole: 'admin', givenRole: null },
       { userId: ids[secondAdmin.id], name: secondAdmin.username, discordRole: 'admin', givenRole: null },
       { userId: ids[plain.id], name: plain.username, discordRole: 'member', givenRole: null },
+    ],
+  })
+})
+
+test('an admin is offered the alliances on the map, and sees which one the group is linked to', async () => {
+  const village = { gameworldId: worldId, y: 0, name: 'v', population: 100 }
+  await db.insert(mapVillages).values([
+    { ...village, x: 1, travianPlayerId: 101, playerName: 'Aldric', travianAllianceId: 7, allianceTag: 'WALL' },
+    { ...village, x: 2, travianPlayerId: 101, playerName: 'Aldric', travianAllianceId: 7, allianceTag: 'WALL' },
+    { ...village, x: 3, travianPlayerId: 102, playerName: 'Bera', travianAllianceId: 7, allianceTag: 'WALL' },
+    { ...village, x: 4, travianPlayerId: 103, playerName: 'Cassian', travianAllianceId: 9, allianceTag: 'GATE' },
+    { ...village, x: 5, travianPlayerId: 104, playerName: 'Dagny', travianAllianceId: 0, allianceTag: '' },
+  ])
+  await app.request(`/api/groups/${groupId}/alliance`, {
+    method: 'PUT',
+    headers: { ...as(admin), 'content-type': 'application/json' },
+    body: JSON.stringify({ allianceId: 7 }),
+  })
+
+  expect((await (await settings(admin)).json()) as GroupSettings).toMatchObject({
+    allianceId: 7,
+    alliances: [
+      { id: 9, tag: 'GATE', players: 1 },
+      { id: 7, tag: 'WALL', players: 2 },
     ],
   })
 })

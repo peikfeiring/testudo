@@ -30,18 +30,19 @@ test('an admin links the group to its alliance and sees how much of it is in Tes
     await expect(page.getByText('Accounts synced')).toBeVisible()
     await expect(page.getByText('0 of 2 in place')).toBeVisible()
     await expect(page.getByText('Villages: not read yet')).toBeVisible()
+    await page.getByRole('link', { name: 'Choose the alliance' }).click()
     await page.getByLabel('Alliance of this group').selectOption({ label: 'WALL · 2 players' })
     await page.getByRole('button', { name: 'Save alliance' }).click()
+    await expect(page.getByRole('status')).toHaveText('Saved')
 
+    await page.getByRole('link', { name: 'Dashboard' }).click()
     await expect(page.getByText('WALL players in Testudo')).toBeVisible()
     await expect(page.getByText('1 / 2')).toBeVisible()
     await expect(
       page.getByText('On the map WALL has 2 players, 2 villages and a population of 200.'),
     ).toBeVisible()
 
-    await page.reload()
-    await expect(page.getByText('1 / 2')).toBeVisible()
-    await page.getByRole('button', { name: 'Change alliance' }).click()
+    await page.getByRole('link', { name: 'Group settings' }).click()
     await expect(page.getByLabel('Alliance of this group')).toHaveValue('3')
   } finally {
     await user.remove()

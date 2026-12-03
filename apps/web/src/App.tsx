@@ -1,20 +1,31 @@
 import { useEffect, useState } from 'react'
 
-type BackendState = 'checking' | 'reachable' | 'unreachable'
+type User = { id: number; discordUsername: string }
 
 export function App() {
-  const [backend, setBackend] = useState<BackendState>('checking')
+  const [user, setUser] = useState<User | null | undefined>(undefined)
 
   useEffect(() => {
-    fetch('/api/health')
-      .then((res) => setBackend(res.ok ? 'reachable' : 'unreachable'))
-      .catch(() => setBackend('unreachable'))
+    fetch('/api/me')
+      .then((res) => (res.ok ? res.json() : null))
+      .then(setUser)
+      .catch(() => setUser(null))
   }, [])
+
+  async function signOut() {
+    await fetch('/api/auth/logout', { method: 'POST' })
+    setUser(null)
+  }
 
   return (
     <main>
       <h1>Testudo</h1>
-      <p>Backend: {backend}</p>
+      {user === null && <a href="/api/auth/discord">Sign in with Discord</a>}
+      {user && (
+        <p>
+          Signed in as {user.discordUsername} <button onClick={signOut}>Sign out</button>
+        </p>
+      )}
     </main>
   )
 }

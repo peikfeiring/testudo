@@ -1,8 +1,9 @@
 import type { ExtensionMessage, WebMessage } from '@testudo/protocol'
 import { useEffect, useRef, useState } from 'react'
 import { Groups } from './Groups.tsx'
+import { Owner } from './Owner.tsx'
 
-type User = { id: number; discordUsername: string }
+type User = { id: number; discordUsername: string; canCreateGroups: boolean; isOwner: boolean }
 
 const sendToExtension = (message: WebMessage) => window.postMessage(message, location.origin)
 
@@ -49,7 +50,8 @@ export function App() {
             Signed in as {user.discordUsername} <button onClick={signOut}>Sign out</button>
           </p>
           <p>Extension: {extensionConnected ? 'connected' : 'not connected'}</p>
-          <Groups />
+          <Groups canCreate={user.canCreateGroups} />
+          {user.isOwner && <Owner />}
         </>
       )}
     </main>

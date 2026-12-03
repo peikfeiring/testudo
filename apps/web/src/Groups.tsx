@@ -10,7 +10,7 @@ const ROLE_LABEL: Record<string, string> = {
   member: 'Member',
 }
 
-export function Groups() {
+export function Groups({ canCreate }: { canCreate: boolean }) {
   const [groups, setGroups] = useState<Group[] | null>(null)
   const [conflicts, setConflicts] = useState<Conflict[]>([])
   const [creating, setCreating] = useState(false)
@@ -28,7 +28,12 @@ export function Groups() {
   return (
     <section>
       <h2>Your groups</h2>
-      {groups.length === 0 && <p>You are not in a group yet.</p>}
+      {groups.length === 0 && (
+        <p>
+          You are not in a group yet. Join your alliance's Discord server and you are added to its
+          group.
+        </p>
+      )}
       <ul>
         {groups.map((group) => (
           <li key={group.id}>
@@ -42,15 +47,14 @@ export function Groups() {
           on the same gameworld.
         </p>
       ))}
-      {creating ? (
+      {canCreate && !creating && <button onClick={() => setCreating(true)}>Create group</button>}
+      {creating && (
         <CreateGroup
           onDone={() => {
             setCreating(false)
             void load()
           }}
         />
-      ) : (
-        <button onClick={() => setCreating(true)}>Create group</button>
       )}
     </section>
   )
@@ -92,11 +96,7 @@ function CreateGroup({ onDone }: { onDone: () => void }) {
     })
     if (res.ok) return onDone()
     const body = await res.json().catch(() => null)
-    setError(
-      res.status === 403
-        ? 'You need the Manage Server permission on that Discord server.'
-        : (body?.error ?? 'Something went wrong. Please try again.'),
-    )
+    setError(body?.error ?? 'Something went wrong. Please try again.')
   }
 
   if (!guilds) return null

@@ -56,21 +56,24 @@ export type GroupSettings = {
 
 // How much of a group Testudo knows about, for the dashboard.
 export type GroupStatus = {
-  // People in the group who have signed in or answered a call.
-  members: number
-  // Travian accounts synced by the extension. Population comes from the map import.
-  accounts: { name: string; villages: number; population: number }[]
-  // The alliance an admin linked the group to, as the map shows it. Null until one
-  // is chosen, and again if the alliance is gone from the map.
-  alliance: {
-    id: number
-    tag: string
-    players: number
-    villages: number
-    population: number
-    // Players of the alliance whose account is synced.
-    syncedPlayers: number
-  } | null
+  // Who has joined and who is missing. Only the group's def leaders and admins get it.
+  coverage?: {
+    // People in the group who have signed in or answered a call.
+    members: number
+    // Travian accounts synced by the extension. Population comes from the map import.
+    accounts: { name: string; villages: number; population: number }[]
+    // The alliance an admin linked the group to, as the map shows it. Null until one
+    // is chosen, and again if the alliance is gone from the map.
+    alliance: {
+      id: number
+      tag: string
+      players: number
+      villages: number
+      population: number
+      // Players of the alliance whose account is synced.
+      syncedPlayers: number
+    } | null
+  }
   // The accounts the asking user plays in this group, with when the extension last
   // read each kind of thing from the game for it. Null: never.
   mine: { account: string; captures: Record<CaptureKind, string | null> }[]

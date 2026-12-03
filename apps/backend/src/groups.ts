@@ -88,8 +88,20 @@ export const groupRoutes = new Hono<{ Variables: { user: SessionUser } }>()
   .get('/groups/:groupId/status', async (c) => {
     const group = await groupOf(c.get('user').id, Number(c.req.param('groupId')))
     if (!group) return c.json({ error: NOT_IN_GROUP }, 403)
-    const onGameworld = eq(mapVillages.gameworldId, group.gameworldId)
+    const mine = (
+      await db
+        .select({ account: accounts.name, villagesCapturedAt: accounts.villagesCapturedAt })
+        .from(accountUsers)
+        .innerJoin(accounts, eq(accounts.id, accountUsers.accountId))
+        .where(and(eq(accountUsers.userId, c.get('user').id), eq(accounts.groupId, group.id)))
+        .orderBy(accounts.name)
+    ).map(({ account, villagesCapturedAt }) => ({
+      account,
+      captures: { villages: villagesCapturedAt?.toISOString() ?? null },
+    }))
+    if (group.role === 'member') return c.json<GroupStatus>({ mine })
 
+    const onGameworld = eq(mapVillages.gameworldId, group.gameworldId)
     const [members] = await db
       .select({ total: count() })
       .from(memberships)
@@ -118,13 +130,6 @@ export const groupRoutes = new Hono<{ Variables: { user: SessionUser } }>()
           .groupBy(mapVillages.travianPlayerId, mapVillages.travianAllianceId)
       : []
 
-    const mine = await db
-      .select({ account: accounts.name, villagesCapturedAt: accounts.villagesCapturedAt })
-      .from(accountUsers)
-      .innerJoin(accounts, eq(accounts.id, accountUsers.accountId))
-      .where(and(eq(accountUsers.userId, c.get('user').id), eq(accounts.groupId, group.id)))
-      .orderBy(accounts.name)
-
     const [alliance] = group.allianceId
       ? await db
           .select({
@@ -138,25 +143,25 @@ export const groupRoutes = new Hono<{ Variables: { user: SessionUser } }>()
       : []
 
     return c.json<GroupStatus>({
-      members: members!.total,
-      accounts: synced.map((account) => ({
-        name: account.name,
-        villages: account.villages,
-        population:
-          onMap.find((player) => player.travianPlayerId === account.travianPlayerId)?.population ?? 0,
-      })),
-      alliance: alliance?.players
-        ? {
-            ...alliance,
-            id: group.allianceId!,
-            tag: alliance.tag ?? '',
-            syncedPlayers: onMap.filter((player) => player.allianceId === group.allianceId).length,
-          }
-        : null,
-      mine: mine.map(({ account, villagesCapturedAt }) => ({
-        account,
-        captures: { villages: villagesCapturedAt?.toISOString() ?? null },
-      })),
+      coverage: {
+        members: members!.total,
+        accounts: synced.map((account) => ({
+          name: account.name,
+          villages: account.villages,
+          population:
+            onMap.find((player) => player.travianPlayerId === account.travianPlayerId)
+              ?.population ?? 0,
+        })),
+        alliance: alliance?.players
+          ? {
+              ...alliance,
+              id: group.allianceId!,
+              tag: alliance.tag ?? '',
+              syncedPlayers: onMap.filter((player) => player.allianceId === group.allianceId).length,
+            }
+          : null,
+      },
+      mine,
     })
   })
   .put('/groups/:groupId/alliance', async (c) => {

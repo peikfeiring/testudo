@@ -172,7 +172,7 @@ Web UI:
 - Onboarding: sign in with Discord, install the extension, see it connect.
 - An owner-only page for granting and removing the right to create groups.
 - Group creation: an admin adds the bot to their Discord server, then picks that server, the gameworld, the def channel and, optionally, a def leader role.
-- A dashboard per group as the main page, with a group selector at the top: the drafts and open calls, and the alliance's status (members, synced accounts, how much of the alliance on the map is synced).
+- A dashboard per group as the main page, with a group selector at the top: the drafts and open calls, and the alliance's status (members, synced accounts, how much of the alliance on the map is synced). Only def leaders and admins get the status, and only while a player of the alliance is still missing.
 - A settings page per group for its admins: the group's alliance, who has which role, and adding one by hand.
 - On the dashboard, a member's own readiness as shields: the extension connected, and everything it reads for their accounts less than 24 hours old. Each new kind of capture adds a shield.
 - A page per call showing who sent what.

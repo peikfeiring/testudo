@@ -41,7 +41,9 @@ export function Dashboard({
 
   const checks = status ? readiness(extensionConnected, status.mine, Date.now()) : []
   const inPlace = checks.filter((check) => check.locked).length
-  const alliance = status?.alliance
+  const coverage = status?.coverage
+  const alliance = coverage?.alliance
+  const everyoneJoined = !!alliance && alliance.syncedPlayers >= alliance.players
 
   return (
     <>
@@ -116,9 +118,9 @@ export function Dashboard({
         </div>
       </section>
 
-      <section className="section">
-        <h2 className="section-title">Alliance status</h2>
-        {status && (
+      {coverage && !everyoneJoined && (
+        <section className="section">
+          <h2 className="section-title">Alliance status</h2>
           <div className="card">
             <dl className="figures">
               {alliance ? (
@@ -132,16 +134,16 @@ export function Dashboard({
               ) : (
                 <div>
                   <dt>Accounts synced</dt>
-                  <dd>{amount(status.accounts.length)}</dd>
+                  <dd>{amount(coverage.accounts.length)}</dd>
                 </div>
               )}
               <div>
                 <dt>Villages synced</dt>
-                <dd>{amount(status.accounts.reduce((sum, account) => sum + account.villages, 0))}</dd>
+                <dd>{amount(coverage.accounts.reduce((sum, account) => sum + account.villages, 0))}</dd>
               </div>
               <div>
                 <dt>People signed in</dt>
-                <dd>{amount(status.members)}</dd>
+                <dd>{amount(coverage.members)}</dd>
               </div>
             </dl>
             {alliance ? (
@@ -166,14 +168,14 @@ export function Dashboard({
                 </p>
               )
             )}
-            {status.accounts.length === 0 ? (
+            {coverage.accounts.length === 0 ? (
               <p className="empty card-results">
                 No account is synced yet. One appears when a member opens the game with the
                 extension connected.
               </p>
             ) : (
               <ul className="rows card-results">
-                {status.accounts.map((account) => (
+                {coverage.accounts.map((account) => (
                   <li key={account.name} className="row">
                     <span className="row-name">{account.name}</span>
                     <span className="row-meta">
@@ -184,8 +186,8 @@ export function Dashboard({
               </ul>
             )}
           </div>
-        )}
-      </section>
+        </section>
+      )}
     </>
   )
 }

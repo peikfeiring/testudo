@@ -19,7 +19,16 @@ import {
 // this test navigates to itself, standing in for the player.
 
 const GAMEWORLD = 'http://ts8.x1.europe.travian.com'
-const GAME_PAGE = '<!doctype html><link rel="icon" href="data:,"><title>Travian</title><p>Game page</p>'
+const OWN_PLAYER = {
+  name: 'Sample Player',
+  tribeId: 1,
+  isSitter: false,
+  village: { id: 1 },
+  villageList: [{ id: 1, name: 'Sample Village', x: 0, y: 0 }],
+}
+const GAME_PAGE = `<!doctype html><link rel="icon" href="data:,"><title>Travian</title>
+<p>Game page</p>
+<script>var boot = { viewData: ${JSON.stringify({ ownPlayer: OWN_PLAYER })} }</script>`
 const QUIET_MS = 2000
 
 const rogueExtension = fileURLToPath(new URL('../fixtures/rogue-extension', import.meta.url))
@@ -71,7 +80,7 @@ test('the extension sends no request to a Travian host', async () => {
 
     const popup = await context.newPage()
     await popup.goto(`chrome-extension://${extensionId(testudoExtension)}/popup.html`)
-    await expect(popup.getByText('Last game page: ts8.x1.europe.travian.com')).toBeVisible()
+    await expect(popup.getByText('Last game page: Sample Player on ts8.x1.europe.travian.com')).toBeVisible()
 
     await page.waitForTimeout(QUIET_MS)
     expect(travianRequests).toEqual(playerNavigations)

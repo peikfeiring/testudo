@@ -3,7 +3,7 @@ import { backendUrl, webUrl } from '../../utils/config.ts'
 
 const { token, lastSeen } = await browser.storage.local.get<{
   token?: string
-  lastSeen?: { gameworld: Gameworld; at: number }
+  lastSeen?: { gameworld: Gameworld; account: string | null; at: number }
 }>(['token', 'lastSeen'])
 
 const connection = document.getElementById('connection')!
@@ -19,8 +19,11 @@ if (user) {
 }
 
 if (lastSeen) {
+  const where = lastSeen.account
+    ? `${lastSeen.account} on ${lastSeen.gameworld.host}`
+    : lastSeen.gameworld.host
   document.getElementById('last-seen')!.textContent =
-    `Last game page: ${lastSeen.gameworld.host} at ${new Date(lastSeen.at).toLocaleTimeString()}`
+    `Last game page: ${where} at ${new Date(lastSeen.at).toLocaleTimeString()}`
 }
 
 async function connectedUser(token: string): Promise<{ discordUsername: string } | null> {

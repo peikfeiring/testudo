@@ -1,6 +1,7 @@
 import type { ExtensionMessage, WebMessage } from '@testudo/protocol'
-import { useEffect, useRef, useState } from 'react'
-import { Groups } from './Groups.tsx'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { Formation, type Shield } from './Formation.tsx'
+import { Groups, type Conflict, type Group } from './Groups.tsx'
 import { Owner } from './Owner.tsx'
 
 type User = { id: number; discordUsername: string; canCreateGroups: boolean; isOwner: boolean }
@@ -10,6 +11,8 @@ const sendToExtension = (message: WebMessage) => window.postMessage(message, loc
 export function App() {
   const [user, setUser] = useState<User | null | undefined>(undefined)
   const [extensionConnected, setExtensionConnected] = useState(false)
+  const [groups, setGroups] = useState<Group[] | null>(null)
+  const [conflicts, setConflicts] = useState<Conflict[]>([])
   const pairingStarted = useRef(false)
 
   useEffect(() => {
@@ -35,25 +38,99 @@ export function App() {
     return () => window.removeEventListener('message', onMessage)
   }, [user])
 
+  const loadGroups = useCallback(async () => {
+    const res = await fetch('/api/groups')
+    if (!res.ok) return
+    const body = await res.json()
+    setGroups(body.groups)
+    setConflicts(body.conflicts)
+  }, [])
+  useEffect(() => {
+    if (user) void loadGroups()
+  }, [user, loadGroups])
+
   async function signOut() {
     await fetch('/api/auth/logout', { method: 'POST' })
     setUser(null)
+    setGroups(null)
   }
 
+  if (user === undefined) return null
+
+  const inGroup = !!groups?.length
+  const shields: Shield[] = [
+    { name: 'Discord', state: user ? 'signed in' : 'not signed in', locked: !!user },
+    {
+      name: 'Extension',
+      state: extensionConnected ? 'connected' : 'not connected',
+      locked: extensionConnected,
+    },
+    {
+      name: 'Group',
+      state: !inGroup ? 'none yet' : groups.length === 1 ? groups[0]!.name : `${groups.length} groups`,
+      locked: inGroup,
+    },
+  ]
+  const locked = shields.filter((shield) => shield.locked).length
+
   return (
-    <main>
-      <h1>Testudo</h1>
-      {user === null && <a href="/api/auth/discord">Sign in with Discord</a>}
-      {user && (
-        <>
-          <p>
-            Signed in as {user.discordUsername} <button onClick={signOut}>Sign out</button>
-          </p>
-          <p>Extension: {extensionConnected ? 'connected' : 'not connected'}</p>
-          <Groups canCreate={user.canCreateGroups} />
-          {user.isOwner && <Owner />}
-        </>
-      )}
-    </main>
+    <div className="page">
+      <header className="masthead">
+        <span className="wordmark">Testudo</span>
+        {user && (
+          <div className="account">
+            <span className="account-name">{user.discordUsername}</span>
+            <button className="button-quiet button-small" onClick={signOut}>
+              Sign out
+            </button>
+          </div>
+        )}
+      </header>
+
+      <main>
+        <Formation shields={shields}>
+          {!user ? (
+            <>
+              <h1 className="headline">Shields together.</h1>
+              <p className="lede">
+                Testudo keeps your Travian alliance's defense calls up to date from the game
+                itself. Three shields put you in formation, and the first is signing in.
+              </p>
+              <a className="button" href="/api/auth/discord">
+                Sign in with Discord
+              </a>
+            </>
+          ) : locked === shields.length ? (
+            <>
+              <h1 className="headline">In formation.</h1>
+              <p className="lede">
+                Testudo syncs your account as you play. There is nothing more to set up here.
+              </p>
+            </>
+          ) : (
+            <>
+              <h1 className="headline">{locked} of 3 shields locked.</h1>
+              <p className="lede">
+                {!extensionConnected
+                  ? 'Install the Testudo browser extension. This page notices it by itself and locks the second shield.'
+                  : user.canCreateGroups
+                    ? "Join your alliance's Discord server to be added to its group, or create a group below."
+                    : "Join your alliance's Discord server. You are added to its group the next time you open this page."}
+              </p>
+            </>
+          )}
+        </Formation>
+
+        {user && groups && (
+          <Groups
+            groups={groups}
+            conflicts={conflicts}
+            canCreate={user.canCreateGroups}
+            onChanged={() => void loadGroups()}
+          />
+        )}
+        {user?.isOwner && <Owner />}
+      </main>
+    </div>
   )
 }

@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 
-type Group = { id: number; name: string; gameworld: string; role: string }
-type Conflict = { group: string; keptGroup: string }
+export type Group = { id: number; name: string; gameworld: string; role: string }
+export type Conflict = { group: string; keptGroup: string }
 type Named = { id: string; name: string }
 
 const ROLE_LABEL: Record<string, string> = {
@@ -10,49 +10,57 @@ const ROLE_LABEL: Record<string, string> = {
   member: 'Member',
 }
 
-export function Groups({ canCreate }: { canCreate: boolean }) {
-  const [groups, setGroups] = useState<Group[] | null>(null)
-  const [conflicts, setConflicts] = useState<Conflict[]>([])
+export function Groups({
+  groups,
+  conflicts,
+  canCreate,
+  onChanged,
+}: {
+  groups: Group[]
+  conflicts: Conflict[]
+  canCreate: boolean
+  onChanged: () => void
+}) {
   const [creating, setCreating] = useState(false)
 
-  async function load() {
-    const res = await fetch('/api/groups')
-    if (!res.ok) return
-    const body = await res.json()
-    setGroups(body.groups)
-    setConflicts(body.conflicts)
-  }
-  useEffect(() => void load(), [])
-
-  if (!groups) return null
   return (
-    <section>
-      <h2>Your groups</h2>
-      {groups.length === 0 && (
-        <p>
-          You are not in a group yet. Join your alliance's Discord server and you are added to its
-          group.
-        </p>
-      )}
-      <ul>
-        {groups.map((group) => (
-          <li key={group.id}>
-            {group.name} on {group.gameworld} ({ROLE_LABEL[group.role]})
-          </li>
-        ))}
-      </ul>
+    <section className="section">
+      <h2 className="section-title">Your groups</h2>
+      <div className="card">
+        {groups.length === 0 ? (
+          <p className="empty">
+            No group yet. Join your alliance's Discord server and you are added to its group.
+          </p>
+        ) : (
+          <ul className="rows">
+            {groups.map((group) => (
+              <li key={group.id} className="row">
+                <span className="row-name">{group.name}</span>
+                <span className="row-meta">{group.gameworld}</span>
+                <span className="tag">{ROLE_LABEL[group.role]}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
       {conflicts.map((conflict) => (
-        <p key={conflict.group}>
+        <p key={conflict.group} className="notice">
           You were not added to {conflict.group}, because you are already in {conflict.keptGroup}{' '}
           on the same gameworld.
         </p>
       ))}
-      {canCreate && !creating && <button onClick={() => setCreating(true)}>Create group</button>}
+      {canCreate && !creating && (
+        <div className="section-actions">
+          <button className="button-quiet" onClick={() => setCreating(true)}>
+            Create group
+          </button>
+        </div>
+      )}
       {creating && (
         <CreateGroup
           onDone={() => {
             setCreating(false)
-            void load()
+            onChanged()
           }}
         />
       )}
@@ -96,29 +104,37 @@ function CreateGroup({ onDone }: { onDone: () => void }) {
     })
     if (res.ok) return onDone()
     const body = await res.json().catch(() => null)
-    setError(body?.error ?? 'Something went wrong. Please try again.')
+    setError(body?.error ?? 'The group was not created. Try again.')
   }
 
   if (!guilds) return null
   if (guilds.length === 0) {
     return (
-      <div>
-        <p>Testudo's bot is not yet in a Discord server that you manage.</p>
-        <p>
-          <a href={inviteUrl} target="_blank" rel="noreferrer">
-            Add the bot to your Discord server
-          </a>
-        </p>
-        <button onClick={() => void loadGuilds()}>I have added it</button>
+      <div className="card section-actions">
+        <div className="card-body">
+          <h3 className="card-title">New group</h3>
+          <p>The Testudo bot is not in a Discord server you manage yet.</p>
+          <div className="form-actions">
+            <a className="button" href={inviteUrl} target="_blank" rel="noreferrer">
+              Add the bot to a Discord server
+            </a>
+            <button className="button-quiet" onClick={() => void loadGuilds()}>
+              Check again
+            </button>
+            <button className="button-quiet" onClick={onDone}>
+              Cancel
+            </button>
+          </div>
+        </div>
       </div>
     )
   }
   return (
-    <form onSubmit={submit}>
-      <h3>Create group</h3>
-      <p>
-        <label>
-          Discord server{' '}
+    <form className="card section-actions" onSubmit={submit}>
+      <div className="card-body">
+        <h3 className="card-title">New group</h3>
+        <label className="field">
+          <span className="field-label">Discord server</span>
           <select value={guildId} onChange={(event) => setGuildId(event.target.value)}>
             {guilds.map((guild) => (
               <option key={guild.id} value={guild.id}>
@@ -126,26 +142,26 @@ function CreateGroup({ onDone }: { onDone: () => void }) {
               </option>
             ))}
           </select>
-        </label>{' '}
-        <a href={inviteUrl} target="_blank" rel="noreferrer">
-          Add the bot to another server
-        </a>
-      </p>
-      <p>
-        <label>
-          Gameworld <input name="gameworld" placeholder="ts8.x1.europe.travian.com" required />
+          <span className="field-hint">
+            Not listed?{' '}
+            <a className="link" href={inviteUrl} target="_blank" rel="noreferrer">
+              Add the bot to another server
+            </a>
+          </span>
         </label>
-      </p>
-      <p>
-        <label>
-          Group name <input name="name" required />
+        <label className="field">
+          <span className="field-label">Gameworld</span>
+          <input name="gameworld" placeholder="ts8.x1.europe.travian.com" required />
+          <span className="field-hint">The address of the Travian server your alliance plays on.</span>
         </label>
-      </p>
-      {options && (
-        <>
-          <p>
-            <label>
-              Channel for def calls{' '}
+        <label className="field">
+          <span className="field-label">Group name</span>
+          <input name="name" required />
+        </label>
+        {options && (
+          <>
+            <label className="field">
+              <span className="field-label">Channel for def calls</span>
               <select name="defChannelId" required>
                 {options.channels.map((channel) => (
                   <option key={channel.id} value={channel.id}>
@@ -154,10 +170,8 @@ function CreateGroup({ onDone }: { onDone: () => void }) {
                 ))}
               </select>
             </label>
-          </p>
-          <p>
-            <label>
-              Def leaders{' '}
+            <label className="field">
+              <span className="field-label">Def leaders</span>
               <select name="defLeaderRoleId">
                 <option value="">Everyone in the group</option>
                 {options.roles.map((role) => (
@@ -166,12 +180,24 @@ function CreateGroup({ onDone }: { onDone: () => void }) {
                   </option>
                 ))}
               </select>
+              <span className="field-hint">Def leaders can confirm and cancel anyone's def call.</span>
             </label>
+          </>
+        )}
+        {error && (
+          <p className="error" role="alert">
+            {error}
           </p>
-        </>
-      )}
-      {error && <p role="alert">{error}</p>}
-      <button disabled={!options}>Create group</button> <button type="button" onClick={onDone}>Cancel</button>
+        )}
+        <div className="form-actions">
+          <button className="button" disabled={!options}>
+            Create group
+          </button>
+          <button className="button-quiet" type="button" onClick={onDone}>
+            Cancel
+          </button>
+        </div>
+      </div>
     </form>
   )
 }

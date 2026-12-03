@@ -22,23 +22,28 @@ export function Owner() {
   }
 
   return (
-    <section>
-      <h2>Who may create groups</h2>
-      <p>Only you see this. Existing groups keep working when you take the right away.</p>
-      <ul>
-        {users.map((user) => (
-          <li key={user.id}>
-            <label>
-              <input
-                type="checkbox"
-                checked={user.canCreateGroups}
-                onChange={(event) => void setAllowed(user, event.target.checked)}
-              />{' '}
-              {user.discordUsername}
-            </label>
-          </li>
-        ))}
-      </ul>
+    <section className="section">
+      <h2 className="section-title">Who may create groups</h2>
+      <p className="section-hint">
+        Only you see this list. A group keeps working when you take the right away from its
+        creator.
+      </p>
+      <div className="card">
+        <ul className="rows">
+          {users.map((user) => (
+            <li key={user.id} className="row">
+              <label className="check">
+                <input
+                  type="checkbox"
+                  checked={user.canCreateGroups}
+                  onChange={(event) => void setAllowed(user, event.target.checked)}
+                />
+                <span className="row-name">{user.discordUsername}</span>
+              </label>
+            </li>
+          ))}
+        </ul>
+      </div>
     </section>
   )
 }

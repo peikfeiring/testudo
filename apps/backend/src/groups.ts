@@ -1,9 +1,10 @@
 import { gameworldFromUrl } from '@testudo/parsers'
-import { and, eq } from 'drizzle-orm'
+import type { GroupStatus } from '@testudo/protocol'
+import { and, count, countDistinct, eq, inArray, sum } from 'drizzle-orm'
 import { Hono } from 'hono'
 import { sessionUser } from './auth.ts'
 import { db } from './db/client.ts'
-import { gameworlds, groups, memberships } from './db/schema.ts'
+import { accounts, gameworlds, groups, mapVillages, memberships, villages } from './db/schema.ts'
 import { botGuilds, botInviteUrl, guildMember, guildOptions } from './discord.ts'
 import { importStaleMaps } from './map/import.ts'
 import { syncMemberships } from './memberships.ts'
@@ -39,6 +40,85 @@ export const groupRoutes = new Hono<{ Variables: { user: SessionUser } }>()
       .where(eq(memberships.userId, user.id))
       .orderBy(groups.name)
     return c.json({ groups: mine, conflicts })
+  })
+  .get('/groups/:groupId/status', async (c) => {
+    const groupId = Number(c.req.param('groupId'))
+    const [group] = Number.isInteger(groupId)
+      ? await db
+          .select({ gameworldId: groups.gameworldId })
+          .from(groups)
+          .innerJoin(memberships, eq(memberships.groupId, groups.id))
+          .where(and(eq(groups.id, groupId), eq(memberships.userId, c.get('user').id)))
+      : []
+    if (!group) return c.json({ error: 'You are not in that group.' }, 403)
+    const onGameworld = eq(mapVillages.gameworldId, group.gameworldId)
+
+    const [members] = await db
+      .select({ total: count() })
+      .from(memberships)
+      .where(eq(memberships.groupId, groupId))
+    const synced = await db
+      .select({
+        name: accounts.name,
+        travianPlayerId: accounts.travianPlayerId,
+        villages: count(villages.id),
+      })
+      .from(accounts)
+      .leftJoin(villages, eq(villages.accountId, accounts.id))
+      .where(eq(accounts.groupId, groupId))
+      .groupBy(accounts.id)
+      .orderBy(accounts.name)
+    const playerIds = synced.map((account) => account.travianPlayerId)
+    const onMap = playerIds.length
+      ? await db
+          .select({
+            travianPlayerId: mapVillages.travianPlayerId,
+            allianceId: mapVillages.travianAllianceId,
+            tag: mapVillages.allianceTag,
+            population: sum(mapVillages.population).mapWith(Number),
+          })
+          .from(mapVillages)
+          .where(and(onGameworld, inArray(mapVillages.travianPlayerId, playerIds)))
+          .groupBy(
+            mapVillages.travianPlayerId,
+            mapVillages.travianAllianceId,
+            mapVillages.allianceTag,
+          )
+      : []
+
+    // The map export gives players outside every alliance the alliance id 0.
+    const syncedPerAlliance = new Map<number, { tag: string; syncedPlayers: number }>()
+    for (const player of onMap) {
+      if (!player.allianceId) continue
+      const alliance = syncedPerAlliance.get(player.allianceId) ?? {
+        tag: player.tag ?? '',
+        syncedPlayers: 0,
+      }
+      alliance.syncedPlayers += 1
+      syncedPerAlliance.set(player.allianceId, alliance)
+    }
+    const [largest] = [...syncedPerAlliance].sort((a, b) => b[1].syncedPlayers - a[1].syncedPlayers)
+    const [totals] = largest
+      ? await db
+          .select({
+            players: countDistinct(mapVillages.travianPlayerId),
+            villages: count(),
+            population: sum(mapVillages.population).mapWith(Number),
+          })
+          .from(mapVillages)
+          .where(and(onGameworld, eq(mapVillages.travianAllianceId, largest[0])))
+      : []
+
+    return c.json<GroupStatus>({
+      members: members!.total,
+      accounts: synced.map((account) => ({
+        name: account.name,
+        villages: account.villages,
+        population:
+          onMap.find((player) => player.travianPlayerId === account.travianPlayerId)?.population ?? 0,
+      })),
+      alliance: largest && totals ? { ...largest[1], ...totals } : null,
+    })
   })
   .get('/discord/guilds', async (c) => {
     const user = c.get('user')

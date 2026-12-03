@@ -35,3 +35,20 @@ export type DefCall = {
   }[]
   pledges: { userId: number; user: string; response: 'sending' | 'cant_help' }[]
 }
+
+// How much of a group Testudo knows about, for the dashboard.
+export type GroupStatus = {
+  // People in the group who have signed in or answered a call.
+  members: number
+  // Travian accounts synced by the extension. Population comes from the map import.
+  accounts: { name: string; villages: number; population: number }[]
+  // The alliance most synced accounts belong to, as the map shows it. Null while
+  // nothing is synced or those accounts are in no alliance.
+  alliance: {
+    tag: string
+    players: number
+    villages: number
+    population: number
+    syncedPlayers: number
+  } | null
+}

@@ -22,6 +22,13 @@
       "when": 1796289210273,
       "tag": "0002_extension_tokens",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1796289593787,
+      "tag": "0003_map_imported_at",
+      "breakpoints": true
     }
   ]
 }

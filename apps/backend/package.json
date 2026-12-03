@@ -7,11 +7,13 @@
     "start": "node --env-file-if-exists=.env src/main.ts",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "node --env-file-if-exists=.env node_modules/drizzle-kit/bin.cjs migrate",
+    "gameworld:add": "node --env-file-if-exists=.env src/map/add-gameworld.ts",
     "typecheck": "tsc",
     "test": "node --env-file-if-exists=.env node_modules/vitest/vitest.mjs run"
   },
   "dependencies": {
     "@hono/node-server": "^2.1.11",
+    "@testudo/parsers": "workspace:*",
     "discord.js": "^14.28.1",
     "drizzle-orm": "^0.45.4",
     "hono": "^4.13.23",

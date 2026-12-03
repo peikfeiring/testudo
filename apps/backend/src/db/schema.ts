@@ -25,6 +25,7 @@ export const gameworlds = pgTable('gameworlds', {
   host: text().notNull().unique(),
   speed: smallint().notNull(),
   startedOn: date(),
+  mapImportedAt: instant(),
 })
 
 // Villages are referenced by coordinates everywhere, never by a key into this table:

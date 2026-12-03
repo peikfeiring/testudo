@@ -1,0 +1,1 @@
+ALTER TABLE "gameworlds" ADD COLUMN "map_imported_at" timestamp with time zone;

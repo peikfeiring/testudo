@@ -10,6 +10,7 @@ export const env = {
   port: Number(process.env.PORT ?? 3000),
   publicUrl,
   webUrl: process.env.WEB_URL ?? publicUrl,
+  webDist: process.env.WEB_DIST,
   databaseUrl: required('DATABASE_URL'),
   discordClientId: required('DISCORD_CLIENT_ID'),
   discordClientSecret: required('DISCORD_CLIENT_SECRET'),

@@ -53,6 +53,12 @@ export const extension = new Hono()
     })
     return c.json({ token })
   })
+  .post('/unpair', async (c) => {
+    const user = await sessionUser(c)
+    if (!user) return c.json({ error: 'unauthenticated' }, 401)
+    await db.delete(extensionTokens).where(eq(extensionTokens.userId, user.id))
+    return c.body(null, 204)
+  })
   .get('/status', async (c) => {
     const user = await extensionUser(c)
     return user

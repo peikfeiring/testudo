@@ -20,6 +20,7 @@ export function App() {
   const [extensionConnected, setExtensionConnected] = useState(false)
   const [groups, setGroups] = useState<Group[] | null>(null)
   const [conflicts, setConflicts] = useState<Conflict[]>([])
+  const [disconnected, setDisconnected] = useState(false)
   const pairingStarted = useRef(false)
   const path = usePath()
 
@@ -60,6 +61,16 @@ export function App() {
     await fetch('/api/auth/logout', { method: 'POST' })
     setUser(null)
     setGroups(null)
+  }
+
+  // Pairing counts as started, or this page would pair the browser straight back.
+  // It pairs again the next time the page is loaded.
+  async function disconnectExtensions() {
+    const res = await fetch('/api/extension/unpair', { method: 'POST' })
+    if (!res.ok) return
+    pairingStarted.current = true
+    setDisconnected(true)
+    sendToExtension({ from: 'testudo-web' })
   }
 
   // The backend gives a token only to somebody in a group, so pairing waits for one.
@@ -147,6 +158,16 @@ export function App() {
               <Link className="button-quiet button-small" to="/settings">
                 Settings
               </Link>
+            )}
+            {inGroup && (
+              <button
+                className="button-quiet button-small"
+                title="Every browser paired with your account stops syncing. One with the extension pairs again when you next open Testudo in it."
+                disabled={disconnected}
+                onClick={() => void disconnectExtensions()}
+              >
+                {disconnected ? 'Extensions disconnected' : 'Disconnect extensions'}
+              </button>
             )}
             <button className="button-quiet button-small" onClick={signOut}>
               Sign out

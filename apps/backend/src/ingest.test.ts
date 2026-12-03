@@ -20,7 +20,7 @@ vi.mock('./discord.ts', () => ({
   guildMember: async (guildId: string) => {
     if (guildId !== discord.guildId) return null
     discord.lookups += 1
-    return discord.inGuild ? { roleIds: [], canManage: false } : null
+    return discord.inGuild ? { canManage: false } : null
   },
 }))
 

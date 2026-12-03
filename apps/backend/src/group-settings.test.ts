@@ -9,7 +9,7 @@ import { signIn } from './test/sign-in.ts'
 const run = crypto.randomUUID().slice(0, 8)
 const GUILD = `guild-${run}`
 const host = `t${run}.x1.europe.travian.com`
-// The two admins manage the Discord server. Nobody has the group's def leader role.
+// The two admins manage the Discord server.
 const admin = { id: `admin-${run}`, username: `aaa-${run}` }
 const secondAdmin = { id: `admin-two-${run}`, username: `bbb-${run}` }
 const plain = { id: `plain-${run}`, username: `ccc-${run}` }
@@ -23,7 +23,7 @@ let groupId: number
 vi.mock('./discord.ts', () => ({
   guildMember: async (guildId: string, userId: string) =>
     guildId === GUILD && !userId.startsWith('outsider')
-      ? { roleIds: [], canManage: userId.startsWith('admin') }
+      ? { canManage: userId.startsWith('admin') }
       : null,
 }))
 
@@ -52,7 +52,6 @@ beforeAll(async () => {
       name: 'Shield',
       discordGuildId: GUILD,
       defChannelId: 'c',
-      defLeaderRoleId: 'leaders',
     })
     .returning()
   groupId = group!.id

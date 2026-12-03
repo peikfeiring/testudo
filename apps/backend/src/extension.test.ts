@@ -14,7 +14,7 @@ const loner = { id: `loner-${run}`, username: 'testudo-loner' }
 // A made-up Discord server with a group, which the loner is not in.
 vi.mock('./discord.ts', () => ({
   guildMember: async (guildId: string, userId: string) =>
-    guildId === GUILD && userId.startsWith('member') ? { roleIds: [], canManage: false } : null,
+    guildId === GUILD && userId.startsWith('member') ? { canManage: false } : null,
 }))
 
 const status = (token: string) =>

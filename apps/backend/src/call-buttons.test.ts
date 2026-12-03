@@ -4,19 +4,16 @@ import { afterAll, beforeAll, beforeEach, expect, test, vi } from 'vitest'
 import { app } from './app.ts'
 import { isOurCallMessage, pressCallButton } from './call-buttons.ts'
 import { db } from './db/client.ts'
-import { defCalls, gameworlds, groups, pledges, reinforcements, users } from './db/schema.ts'
+import { defCalls, gameworlds, groups, memberships, pledges, reinforcements, users } from './db/schema.ts'
 import { signIn } from './test/sign-in.ts'
 
 const run = crypto.randomUUID().slice(0, 8)
 const GUILD = `guild-${run}`
-const LEADER_ROLE = `leader-role-${run}`
 
 const discord = vi.hoisted(() => ({ messages: 0 }))
 vi.mock('./discord.ts', () => ({
   guildMember: async (guildId: string, userId: string) =>
-    guildId !== GUILD || userId.startsWith('outsider')
-      ? null
-      : { roleIds: userId.startsWith('leader') ? [LEADER_ROLE] : [], canManage: false },
+    guildId !== GUILD || userId.startsWith('outsider') ? null : { canManage: false },
   sendCallMessage: async () => `message-${run}-${(discord.messages += 1)}`,
   editCallMessage: async () => {},
 }))
@@ -48,10 +45,18 @@ beforeAll(async () => {
       name: 'Shield',
       discordGuildId: GUILD,
       defChannelId: 'c',
-      defLeaderRoleId: LEADER_ROLE,
     })
     .returning()
   groupId = group!.id
+  await signIn(leader)
+  const [leaderUser] = await db.select().from(users).where(eq(users.discordUserId, leader.id))
+  await db.insert(memberships).values({
+    groupId,
+    gameworldId: world!.id,
+    userId: leaderUser!.id,
+    role: 'member',
+    givenRole: 'def_leader',
+  })
 })
 
 beforeEach(async () => {

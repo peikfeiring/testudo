@@ -12,6 +12,7 @@ import {
   gameworlds,
   groups,
   mapVillages,
+  memberships,
   reinforcements,
   users,
   villages,
@@ -20,20 +21,17 @@ import { signIn } from './test/sign-in.ts'
 
 const run = crypto.randomUUID().slice(0, 8)
 const GUILD = `guild-${run}`
-const LEADER_ROLE = `leader-role-${run}`
 
 const discord = vi.hoisted(() => ({
   sendCallMessage: vi.fn(),
   editCallMessage: vi.fn(),
 }))
 
-// A made-up Discord server: everyone but the outsider is in it, and one has the def leader role.
+// A made-up Discord server: everyone but the outsider is in it.
 vi.mock('./discord.ts', () => ({
   ...discord,
   guildMember: async (guildId: string, userId: string) =>
-    guildId !== GUILD || userId.startsWith('outsider')
-      ? null
-      : { roleIds: userId.startsWith('leader') ? [LEADER_ROLE] : [], canManage: false },
+    guildId !== GUILD || userId.startsWith('outsider') ? null : { canManage: false },
 }))
 
 const host = `t${run}.x1.europe.travian.com`
@@ -71,10 +69,17 @@ beforeAll(async () => {
       name: 'Shield',
       discordGuildId: GUILD,
       defChannelId: 'c',
-      defLeaderRoleId: LEADER_ROLE,
     })
     .returning()
   groupId = group!.id
+  const [leaderUser] = await db.select().from(users).where(eq(users.discordUserId, leader.id))
+  await db.insert(memberships).values({
+    groupId,
+    gameworldId: world!.id,
+    userId: leaderUser!.id,
+    role: 'member',
+    givenRole: 'def_leader',
+  })
   await db.insert(mapVillages).values({
     gameworldId: world!.id,
     x: 10,

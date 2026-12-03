@@ -1,4 +1,6 @@
+import type { ParserFailureReport } from '@testudo/protocol'
 import { useCallback, useEffect, useState } from 'react'
+import { span } from './readiness.ts'
 import { Link } from './route.tsx'
 
 type User = { id: number; discordUsername: string; canCreateGroups: boolean }
@@ -12,9 +14,15 @@ export function Settings({ onChanged }: { onChanged: () => void }) {
   const [allowed, setAllowed] = useState<User[] | null>(null)
   const [search, setSearch] = useState('')
   const [found, setFound] = useState<User[] | null>(null)
+  const [failures, setFailures] = useState<ParserFailureReport[] | null>(null)
 
   const loadAllowed = useCallback(() => loadUsers().then(setAllowed), [])
   useEffect(() => void loadAllowed(), [loadAllowed])
+  useEffect(() => {
+    void fetch('/api/admin/parser-failures')
+      .then((res) => (res.ok ? res.json() : []))
+      .then(setFailures)
+  }, [])
 
   const name = search.trim()
   useEffect(() => {
@@ -117,6 +125,39 @@ export function Settings({ onChanged }: { onChanged: () => void }) {
                 </ul>
               )}
             </div>
+          )}
+        </div>
+      </section>
+
+      <section className="section">
+        <h2 className="section-title">Parser failures</h2>
+        <p className="section-hint">
+          Game pages the extension could not read, which is what a Travian update that changes a
+          page looks like. A report names the page and carries nothing from it.
+        </p>
+        <div className="card">
+          {failures?.length === 0 ? (
+            <p className="empty">No parser has failed.</p>
+          ) : (
+            <ul className="rows">
+              {failures?.map((failure) => (
+                <li
+                  key={[failure.gameworld, failure.parser, failure.page, failure.error, failure.version].join(' ')}
+                  className="row"
+                >
+                  <span className="row-name">
+                    {failure.parser} on {failure.page}
+                  </span>
+                  <span className="row-meta">
+                    {failure.error} · extension {failure.version} · {failure.gameworld}
+                  </span>
+                  <span className="row-meta row-end">
+                    {failure.count === 1 ? 'once' : `${failure.count.toLocaleString('en')} times`},
+                    last {span(Date.now() - Date.parse(failure.lastSeenAt))} ago
+                  </span>
+                </li>
+              ))}
+            </ul>
           )}
         </div>
       </section>

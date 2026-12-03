@@ -12,6 +12,27 @@ export type IngestResult =
   | { synced: true; group: string; account: string }
   | { synced: false; reason: 'no_group' | 'account_not_on_map' }
 
+// What the extension sends when a parser could not read a game page, so that a game
+// update that breaks one is noticed. It names the page and carries nothing from it.
+export type ParserFailure = {
+  gameworld: string
+  parser: string
+  // The path of the game page, like /dorf1.php.
+  page: string
+  // The name of the error thrown, or 'malformed capture' when the parser ran but
+  // the backend could not accept what it read.
+  error: string
+  // Of the extension, and so of the parsers built into it.
+  version: string
+}
+
+// A distinct parser failure with how often and when it was reported, for the owner.
+export type ParserFailureReport = ParserFailure & {
+  count: number
+  firstSeenAt: string
+  lastSeenAt: string
+}
+
 // A def call as the web UI and the Discord message show it.
 export type DefCall = {
   id: number

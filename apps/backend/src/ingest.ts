@@ -1,6 +1,6 @@
 import { gameworldFromUrl } from '@testudo/parsers'
-import type { Capture, IngestResult } from '@testudo/protocol'
-import { and, eq, notInArray } from 'drizzle-orm'
+import type { Capture, IngestResult, ParserFailure } from '@testudo/protocol'
+import { and, eq, notInArray, sql } from 'drizzle-orm'
 import { Hono } from 'hono'
 import { db } from './db/client.ts'
 import {
@@ -10,6 +10,7 @@ import {
   groups,
   mapVillages,
   memberships,
+  parserFailures,
   villages,
 } from './db/schema.ts'
 import { extensionUser } from './extension.ts'
@@ -37,7 +38,51 @@ function readCapture(body: unknown): Capture | null {
   return capture as Capture
 }
 
-export const ingest = new Hono().post('/', async (c) => {
+// Short, plain values only: a report says where a parser failed, never what was on the page.
+const FAILURE_FIELDS = {
+  parser: /^\w{1,50}$/,
+  page: /^\/[\w./-]{0,100}$/,
+  error: /^[\w ]{1,50}$/,
+  version: /^[\w.-]{1,20}$/,
+}
+
+function readFailure(body: unknown): ParserFailure | null {
+  const failure = body as Partial<ParserFailure> | null
+  if (typeof failure?.gameworld !== 'string' || !gameworldFromUrl(`https://${failure.gameworld}`)) {
+    return null
+  }
+  for (const [field, allowed] of Object.entries(FAILURE_FIELDS)) {
+    const value = failure[field as keyof typeof FAILURE_FIELDS]
+    if (typeof value !== 'string' || !allowed.test(value)) return null
+  }
+  const { gameworld, parser, page, error, version } = failure as ParserFailure
+  return { gameworld, parser, page, error, version }
+}
+
+export const ingest = new Hono()
+  .post('/failures', async (c) => {
+    const user = await extensionUser(c)
+    if (!user) return c.json({ error: 'unauthenticated' }, 401)
+    const failure = readFailure(await c.req.json().catch(() => null))
+    if (!failure) return c.json({ error: 'malformed report' }, 400)
+    const [row] = await db
+      .insert(parserFailures)
+      .values(failure)
+      .onConflictDoUpdate({
+        target: [
+          parserFailures.gameworld,
+          parserFailures.parser,
+          parserFailures.page,
+          parserFailures.error,
+          parserFailures.version,
+        ],
+        set: { count: sql`${parserFailures.count} + 1`, lastSeenAt: new Date() },
+      })
+      .returning({ count: parserFailures.count })
+    if (row!.count === 1) console.error('a parser failed in a way not seen before', failure)
+    return c.body(null, 204)
+  })
+  .post('/', async (c) => {
   const user = await extensionUser(c)
   if (!user) return c.json({ error: 'unauthenticated' }, 401)
   const capture = readCapture(await c.req.json().catch(() => null))

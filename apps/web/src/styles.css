@@ -415,6 +415,10 @@ body {
   align-items: center;
 }
 
+.row-meta.row-end {
+  flex: none;
+}
+
 .row-centered .row-meta {
   white-space: nowrap;
 }

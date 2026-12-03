@@ -153,6 +153,7 @@ Extension, for Chrome and Firefox:
 
 - Parse the rally point's incoming attacks and outgoing reinforcements, and the village list.
 - Show connection state and last sync time in the popup. No other interface.
+- Report a parser that cannot read a page: which parser, the page's path, the name of the error and the extension's version, which is the version of the parsers built into it. Nothing from the page itself. The owner sees the reports, counted, on the settings page.
 
 Backend:
 

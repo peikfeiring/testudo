@@ -305,3 +305,22 @@ export const reinforcements = pgTable(
       .where(sql`${t.verified}`),
   ],
 )
+
+// One row per distinct way a parser failed, with a count. A game update that breaks
+// a parser breaks it on every page view of every member, and that must stay a
+// handful of rows.
+export const parserFailures = pgTable(
+  'parser_failures',
+  {
+    id: id(),
+    gameworld: text().notNull(),
+    parser: text().notNull(),
+    page: text().notNull(),
+    error: text().notNull(),
+    version: text().notNull(),
+    count: integer().notNull().default(1),
+    firstSeenAt: instant().notNull().defaultNow(),
+    lastSeenAt: instant().notNull().defaultNow(),
+  },
+  (t) => [unique('parser_failures_distinct').on(t.gameworld, t.parser, t.page, t.error, t.version)],
+)

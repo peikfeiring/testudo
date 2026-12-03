@@ -11,7 +11,7 @@ const CAPTURES: { kind: CaptureKind; name: string; what: string }[] = [
 
 export type Check = Shield & { advice?: string }
 
-function span(ms: number) {
+export function span(ms: number) {
   const minutes = Math.floor(ms / 60_000)
   if (minutes < 1) return 'under a minute'
   if (minutes < 60) return `${minutes} min`

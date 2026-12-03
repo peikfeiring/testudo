@@ -117,6 +117,8 @@ Acceptance criteria:
 
 Phase 1 delivers one complete loop: an attack is seen, a call goes out in Discord, members send troops, and the call tracks itself to a close. Nothing outside that loop belongs in this phase.
 
+Status on 2026-12-03: calls made by hand work from start to finish. A member creates a call in the web UI, the bot posts it and keeps the message current, members answer and log sent troops from Discord or the web UI, and the call closes at landing time. Not built yet: the two rally point parsers and everything that depends on them (drafts from captured attacks, verified reinforcements, parser failure reports), a ping role for new calls, and a page to change a group's settings.
+
 ### Carried over from phase 0
 
 Owner tasks:
@@ -158,7 +160,8 @@ Backend:
 Discord bot:
 
 - One message per call, edited in place, with a thread for discussion.
-- Buttons: "I'm sending", "Can't help", and for def leaders "Cancel call".
+- Buttons: "I'm sending", "Can't help", "Log sent troops" and "Cancel call". Pressing one needs no earlier sign-in to the web UI.
+- A press is answered only on the message this installation posted for that call.
 - Landing times shown with Discord timestamps so each member sees their own local time.
 
 Web UI:
@@ -173,6 +176,9 @@ Web UI:
 ### Rules for this phase
 
 - **Never post a call automatically.** Most incoming attacks in Travian are fakes, so a person always confirms a draft.
+- **A call made by hand is posted at once.** The person making it is the confirmation, so only calls from captured attacks start as drafts. Any member of the group can make one, for any coordinates.
+- **One call in progress per village.** Sent troops are matched to a call by their destination, so a second call for the same village is refused until the first has closed.
+- **The caller can cancel too.** Besides the attacked member, def leaders and admins.
 - **Manual entry is a fallback.** Members on phones may have no extension, so hand-entered reinforcements are allowed and shown as unverified.
 - **One unit for amounts.** Express defense needed and sent as crop upkeep of the troops, with a free-text note. Infantry and cavalry defense values come in phase 2.
 

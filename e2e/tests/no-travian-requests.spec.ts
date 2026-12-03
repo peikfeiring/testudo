@@ -64,6 +64,9 @@ test('the extension sends no request to a Travian host', async () => {
   const context = await launchWithExtension(testudoExtension, proxyUrl)
   try {
     await user.signIn(context)
+    // A group on some other gameworld: enough to pair the extension, which then
+    // has captures to send, while the gameworld being played stays unsynced.
+    await user.joinGroup(context)
     const page = await context.newPage()
     await page.goto(WEB_URL)
     await expect(page.getByText('Extension: connected')).toBeVisible()
@@ -92,37 +95,18 @@ test('the extension sends no request to a Travian host', async () => {
 
 test('opening a game page syncs the account and its villages to the member\'s group', async () => {
   const user = await createSignedInUser()
-  const host = `e2e${Date.now()}.x1.europe.travian.com`
-  const world = await user.db.query(
-    'insert into gameworlds (host, speed, map_imported_at) values ($1, 1, now()) returning id',
-    [host],
-  )
-  const worldId = world.rows[0].id
-  await user.db.query(
-    `insert into map_villages (gameworld_id, x, y, name, travian_player_id, player_name, population)
-     values ($1, 0, 0, 'Sample Village', 7, $2, 50)`,
-    [worldId, OWN_PLAYER.name],
-  )
-  const group = await user.db.query(
-    `insert into groups (gameworld_id, name, discord_guild_id, def_channel_id)
-     values ($1, 'Sample Group', 'e2e', 'e2e') returning id`,
-    [worldId],
-  )
-
   const context = await launchWithExtension(testudoExtension, proxyUrl)
   try {
+    const { host, worldId, groupId } = await user.joinGroup(context)
+    await user.db.query(
+      `insert into map_villages (gameworld_id, x, y, name, travian_player_id, player_name, population)
+       values ($1, 0, 0, 'Sample Village', 7, $2, 50)`,
+      [worldId, OWN_PLAYER.name],
+    )
     await user.signIn(context)
     const page = await context.newPage()
-    const membershipsSynced = page.waitForResponse((res) => res.url().endsWith('/api/groups'))
     await page.goto(WEB_URL)
     await expect(page.getByText('Extension: connected')).toBeVisible()
-    // The web page brings memberships in line with Discord, which knows nothing of
-    // this group and would take the membership away again.
-    await membershipsSynced
-    await user.db.query(
-      "insert into memberships (group_id, gameworld_id, user_id, role) values ($1, $2, $3, 'member')",
-      [group.rows[0].id, worldId, user.id],
-    )
     await page.goto(`http://${host}/dorf1.php`)
     await expect(page.getByText('Game page')).toBeVisible()
 
@@ -137,13 +121,12 @@ test('opening a game page syncs the account and its villages to the member\'s gr
     const stored = await user.db.query(
       `select v.name, v.x, v.y from villages v join accounts a on a.id = v.account_id
        where a.group_id = $1 and a.travian_player_id = 7`,
-      [group.rows[0].id],
+      [groupId],
     )
     expect(stored.rows).toEqual([{ name: 'Sample Village', x: 0, y: 0 }])
     expect(travianRequests).toEqual([`http://${host}/dorf1.php`])
   } finally {
     await context.close()
-    await user.db.query('delete from gameworlds where id = $1', [worldId])
     await user.remove()
   }
 })

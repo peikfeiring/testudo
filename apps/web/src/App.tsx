@@ -13,6 +13,7 @@ const sendToExtension = (message: WebMessage) => window.postMessage(message, loc
 
 export function App() {
   const [user, setUser] = useState<User | null | undefined>(undefined)
+  const [extensionPresent, setExtensionPresent] = useState(false)
   const [extensionConnected, setExtensionConnected] = useState(false)
   const [groups, setGroups] = useState<Group[] | null>(null)
   const [conflicts, setConflicts] = useState<Conflict[]>([])
@@ -31,14 +32,10 @@ export function App() {
 
   useEffect(() => {
     if (!user) return
-    async function onMessage(event: MessageEvent) {
+    function onMessage(event: MessageEvent) {
       if (event.source !== window || event.data?.from !== 'testudo-extension') return
-      const { paired } = event.data as ExtensionMessage
-      setExtensionConnected(paired)
-      if (paired || pairingStarted.current) return
-      pairingStarted.current = true
-      const res = await fetch('/api/extension/pair', { method: 'POST' })
-      if (res.ok) sendToExtension({ from: 'testudo-web', token: (await res.json()).token })
+      setExtensionPresent(true)
+      setExtensionConnected((event.data as ExtensionMessage).paired)
     }
     window.addEventListener('message', onMessage)
     sendToExtension({ from: 'testudo-web' })
@@ -62,20 +59,33 @@ export function App() {
     setGroups(null)
   }
 
+  // The backend gives a token only to somebody in a group, so pairing waits for one.
+  const inGroup = !!groups?.length
+  useEffect(() => {
+    if (!inGroup || !extensionPresent || extensionConnected || pairingStarted.current) return
+    pairingStarted.current = true
+    void fetch('/api/extension/pair', { method: 'POST' }).then(async (res) => {
+      if (res.ok) sendToExtension({ from: 'testudo-web', token: (await res.json()).token })
+    })
+  }, [inGroup, extensionPresent, extensionConnected])
+
   if (user === undefined) return null
 
-  const inGroup = !!groups?.length
   const shields: Shield[] = [
     { name: 'Discord', state: user ? 'signed in' : 'not signed in', locked: !!user },
-    {
-      name: 'Extension',
-      state: extensionConnected ? 'connected' : 'not connected',
-      locked: extensionConnected,
-    },
     {
       name: 'Group',
       state: !inGroup ? 'none yet' : groups.length === 1 ? groups[0]!.name : `${groups.length} groups`,
       locked: inGroup,
+    },
+    {
+      name: 'Extension',
+      state: extensionConnected
+        ? 'connected'
+        : extensionPresent && !inGroup
+          ? 'waits for a group'
+          : 'not connected',
+      locked: extensionConnected,
     },
   ]
   const locked = shields.filter((shield) => shield.locked).length
@@ -137,8 +147,8 @@ export function App() {
                 <>
                   <h1 className="headline">{locked} of 3 shields locked.</h1>
                   <p className="lede">
-                    {!extensionConnected
-                      ? 'Install the Testudo browser extension. This page notices it by itself and locks the second shield.'
+                    {inGroup
+                      ? 'Install the Testudo browser extension. This page notices it by itself and locks the last shield.'
                       : user.canCreateGroups
                         ? "Join your alliance's Discord server to be added to its group, or create a group below."
                         : "Join your alliance's Discord server. You are added to its group the next time you open this page."}

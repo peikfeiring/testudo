@@ -83,6 +83,7 @@ Groups and membership follow these rules:
 - The bot does nothing in a Discord server that has no group.
 - A user belongs to at most one group per gameworld. If two of their Discord servers have a group on the same gameworld, they stay in the one they joined first, so one alliance's data never reaches another.
 - A capture goes to the group the user belongs to on the gameworld of the captured page.
+- The extension is paired only for a user who is in a group. Outside every group there is nowhere for a capture to go, so no token is given.
 
 ## Phase 0: Foundations
 

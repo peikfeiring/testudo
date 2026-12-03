@@ -48,17 +48,17 @@ const storedVillages = async () =>
 
 beforeAll(async () => {
   discord.guildId = `guild-${run}`
-  for (const user of [member, sitter]) {
-    const session = await signIn(user)
-    const pair = await app.request('/api/extension/pair', { method: 'POST', headers: { cookie: session } })
-    tokens[user.id] = ((await pair.json()) as { token: string }).token
-  }
   const [world] = await db.insert(gameworlds).values({ host, speed: 1 }).returning()
   const [group] = await db
     .insert(groups)
     .values({ gameworldId: world!.id, name: 'Shield', discordGuildId: discord.guildId, defChannelId: 'c' })
     .returning()
   groupId = group!.id
+  for (const user of [member, sitter]) {
+    const session = await signIn(user)
+    const pair = await app.request('/api/extension/pair', { method: 'POST', headers: { cookie: session } })
+    tokens[user.id] = ((await pair.json()) as { token: string }).token
+  }
   await db.insert(mapVillages).values({
     gameworldId: world!.id,
     x: 1,

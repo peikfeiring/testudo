@@ -1,17 +1,37 @@
 import { eq } from 'drizzle-orm'
-import { afterAll, expect, test } from 'vitest'
+import { afterAll, beforeAll, expect, test, vi } from 'vitest'
 import { app } from './app.ts'
 import { db } from './db/client.ts'
-import { extensionTokens, users } from './db/schema.ts'
+import { extensionTokens, gameworlds, groups, users } from './db/schema.ts'
 import { signIn } from './test/sign-in.ts'
 
-const discordUser = { id: `test-${crypto.randomUUID()}`, username: 'testudo-pairing-test' }
+const run = crypto.randomUUID().slice(0, 8)
+const GUILD = `guild-${run}`
+const host = `t${run}.x1.europe.travian.com`
+const discordUser = { id: `member-${run}`, username: 'testudo-pairing-test' }
+const loner = { id: `loner-${run}`, username: 'testudo-loner' }
+
+// A made-up Discord server with a group, which the loner is not in.
+vi.mock('./discord.ts', () => ({
+  guildMember: async (guildId: string, userId: string) =>
+    guildId === GUILD && userId.startsWith('member') ? { roleIds: [], canManage: false } : null,
+}))
 
 const status = (token: string) =>
   app.request('/api/extension/status', { headers: { authorization: `Bearer ${token}` } })
 
+beforeAll(async () => {
+  const [world] = await db.insert(gameworlds).values({ host, speed: 1 }).returning()
+  await db
+    .insert(groups)
+    .values({ gameworldId: world!.id, name: 'Shield', discordGuildId: GUILD, defChannelId: 'c' })
+})
+
 afterAll(async () => {
-  await db.delete(users).where(eq(users.discordUserId, discordUser.id))
+  await db.delete(gameworlds).where(eq(gameworlds.host, host))
+  for (const user of [discordUser, loner]) {
+    await db.delete(users).where(eq(users.discordUserId, user.id))
+  }
   await db.$client.end()
 })
 
@@ -20,7 +40,20 @@ test('refuses to pair without a session', async () => {
   expect(res.status).toBe(401)
 })
 
-test('pairs a signed-in user, and the token stops working once revoked', async () => {
+test('refuses to pair a signed-in user who is in no group', async () => {
+  const session = await signIn(loner)
+  const pair = await app.request('/api/extension/pair', {
+    method: 'POST',
+    headers: { cookie: session },
+  })
+  expect(pair.status).toBe(403)
+  expect(await pair.json()).not.toHaveProperty('token')
+
+  const [user] = await db.select().from(users).where(eq(users.discordUserId, loner.id))
+  expect(await db.select().from(extensionTokens).where(eq(extensionTokens.userId, user!.id))).toEqual([])
+})
+
+test('pairs a signed-in member of a group, and the token stops working once revoked', async () => {
   const session = await signIn(discordUser)
   const pair = await app.request('/api/extension/pair', {
     method: 'POST',

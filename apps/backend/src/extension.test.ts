@@ -1,31 +1,11 @@
 import { eq } from 'drizzle-orm'
-import { afterAll, expect, test, vi } from 'vitest'
+import { afterAll, expect, test } from 'vitest'
 import { app } from './app.ts'
 import { db } from './db/client.ts'
 import { extensionTokens, users } from './db/schema.ts'
+import { signIn } from './test/sign-in.ts'
 
 const discordUser = { id: `test-${crypto.randomUUID()}`, username: 'testudo-pairing-test' }
-
-async function signIn() {
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(async (url: string | URL | Request) =>
-      String(url).endsWith('/oauth2/token')
-        ? Response.json({ access_token: 'discord-access-token' })
-        : Response.json(discordUser),
-    ),
-  )
-  const start = await app.request('/api/auth/discord')
-  const state = new URL(start.headers.get('location')!).searchParams.get('state')!
-  const callback = await app.request(`/api/auth/discord/callback?code=abc&state=${state}`, {
-    headers: { cookie: `oauth_state=${state}` },
-  })
-  vi.unstubAllGlobals()
-  return callback.headers
-    .getSetCookie()
-    .find((cookie) => cookie.startsWith('session='))!
-    .split(';')[0]!
-}
 
 const status = (token: string) =>
   app.request('/api/extension/status', { headers: { authorization: `Bearer ${token}` } })
@@ -41,7 +21,7 @@ test('refuses to pair without a session', async () => {
 })
 
 test('pairs a signed-in user, and the token stops working once revoked', async () => {
-  const session = await signIn()
+  const session = await signIn(discordUser)
   const pair = await app.request('/api/extension/pair', {
     method: 'POST',
     headers: { cookie: session },

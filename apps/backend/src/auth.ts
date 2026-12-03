@@ -19,7 +19,11 @@ export async function sessionUser(c: Context) {
   const token = getCookie(c, SESSION_COOKIE)
   if (!token) return null
   const [user] = await db
-    .select({ id: users.id, discordUsername: users.discordUsername })
+    .select({
+      id: users.id,
+      discordUserId: users.discordUserId,
+      discordUsername: users.discordUsername,
+    })
     .from(sessions)
     .innerJoin(users, eq(users.id, sessions.userId))
     .where(and(eq(sessions.id, hashToken(token)), gt(sessions.expiresAt, new Date())))

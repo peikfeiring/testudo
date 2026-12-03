@@ -4,6 +4,7 @@ import {
   boolean,
   check,
   date,
+  foreignKey,
   integer,
   jsonb,
   pgEnum,
@@ -82,10 +83,13 @@ export const groups = pgTable(
       .references(() => gameworlds.id, { onDelete: 'cascade' }),
     name: text().notNull(),
     discordGuildId: text().notNull(),
-    defChannelId: text(),
-    defLeaderRoleId: text(),
+    defChannelId: text().notNull(),
+    defLeaderRoleId: text().notNull(),
   },
-  (t) => [unique().on(t.discordGuildId, t.gameworldId)],
+  (t) => [
+    unique().on(t.discordGuildId, t.gameworldId),
+    unique('groups_id_gameworld').on(t.id, t.gameworldId),
+  ],
 )
 
 const groupId = () =>
@@ -98,13 +102,24 @@ export const membershipRole = pgEnum('membership_role', ['member', 'def_leader',
 export const memberships = pgTable(
   'memberships',
   {
-    groupId: groupId(),
+    groupId: ref().notNull(),
+    // Repeated from the group so the database itself can refuse a second group on
+    // the same gameworld: one member's data must never have two alliances to go to.
+    gameworldId: ref().notNull(),
     userId: ref()
       .notNull()
       .references(() => users.id),
     role: membershipRole().notNull(),
   },
-  (t) => [primaryKey({ columns: [t.groupId, t.userId] })],
+  (t) => [
+    primaryKey({ columns: [t.groupId, t.userId] }),
+    unique('memberships_one_group_per_gameworld').on(t.userId, t.gameworldId),
+    foreignKey({
+      name: 'memberships_group',
+      columns: [t.groupId, t.gameworldId],
+      foreignColumns: [groups.id, groups.gameworldId],
+    }).onDelete('cascade'),
+  ],
 )
 
 export const accounts = pgTable(

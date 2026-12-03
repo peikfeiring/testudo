@@ -29,6 +29,13 @@
       "when": 1796289593787,
       "tag": "0003_map_imported_at",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796296424118,
+      "tag": "0004_group_membership_rules",
+      "breakpoints": true
     }
   ]
 }

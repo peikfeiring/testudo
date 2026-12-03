@@ -1,0 +1,49 @@
+import { ChannelType, DiscordAPIError, PermissionFlagsBits, RESTJSONErrorCodes } from 'discord.js'
+import { bot } from './bot.ts'
+import { env } from './env.ts'
+
+// View channels, send messages, embed links, read history, create public threads,
+// send messages in threads: what posting and updating def calls needs.
+const BOT_PERMISSIONS = '309237730304'
+
+export const botInviteUrl = `https://discord.com/oauth2/authorize?${new URLSearchParams({
+  client_id: env.discordClientId,
+  scope: 'bot',
+  permissions: BOT_PERMISSIONS,
+})}`
+
+export function botGuilds() {
+  return bot.guilds.cache.map((guild) => ({ id: guild.id, name: guild.name }))
+}
+
+// null means the user is not in that Discord server. Any other failure throws, so
+// that a Discord outage is never mistaken for everybody having left.
+export async function guildMember(guildId: string, discordUserId: string) {
+  const guild = bot.guilds.cache.get(guildId)
+  if (!guild) return null
+  try {
+    const member = await guild.members.fetch({ user: discordUserId, force: true })
+    return {
+      roleIds: [...member.roles.cache.keys()],
+      canManage: member.permissions.has(PermissionFlagsBits.ManageGuild),
+    }
+  } catch (error) {
+    if (error instanceof DiscordAPIError && error.code === RESTJSONErrorCodes.UnknownMember) {
+      return null
+    }
+    throw error
+  }
+}
+
+export function guildOptions(guildId: string) {
+  const guild = bot.guilds.cache.get(guildId)
+  if (!guild) return null
+  return {
+    channels: guild.channels.cache
+      .filter((channel) => channel.type === ChannelType.GuildText)
+      .map((channel) => ({ id: channel.id, name: channel.name })),
+    roles: guild.roles.cache
+      .filter((role) => role.id !== guild.id && !role.managed)
+      .map((role) => ({ id: role.id, name: role.name })),
+  }
+}

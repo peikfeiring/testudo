@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
+import { Link } from './route.tsx'
 
 export type Group = { id: number; name: string; gameworld: string; role: string }
 export type Conflict = { group: string; keptGroup: string }
@@ -38,6 +39,9 @@ export function Groups({
                 <span className="row-name">{group.name}</span>
                 <span className="row-meta">{group.gameworld}</span>
                 <span className="tag">{ROLE_LABEL[group.role]}</span>
+                <Link className="link" to={`/groups/${group.id}`}>
+                  Def calls
+                </Link>
               </li>
             ))}
           </ul>

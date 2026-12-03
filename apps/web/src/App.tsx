@@ -1,8 +1,11 @@
 import type { ExtensionMessage, WebMessage } from '@testudo/protocol'
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { Call } from './Call.tsx'
+import { Calls } from './Calls.tsx'
 import { Formation, type Shield } from './Formation.tsx'
 import { Groups, type Conflict, type Group } from './Groups.tsx'
 import { Owner } from './Owner.tsx'
+import { Link, usePath } from './route.tsx'
 
 type User = { id: number; discordUsername: string; canCreateGroups: boolean; isOwner: boolean }
 
@@ -14,6 +17,7 @@ export function App() {
   const [groups, setGroups] = useState<Group[] | null>(null)
   const [conflicts, setConflicts] = useState<Conflict[]>([])
   const pairingStarted = useRef(false)
+  const path = usePath()
 
   useEffect(() => {
     fetch('/api/me')
@@ -73,10 +77,16 @@ export function App() {
   ]
   const locked = shields.filter((shield) => shield.locked).length
 
+  const callId = /^\/calls\/(\d+)$/.exec(path)?.[1]
+  const groupId = /^\/groups\/(\d+)$/.exec(path)?.[1]
+  const group = groups?.find((candidate) => String(candidate.id) === groupId)
+
   return (
     <div className="page">
       <header className="masthead">
-        <span className="wordmark">Testudo</span>
+        <Link className="wordmark" to="/">
+          Testudo
+        </Link>
         {user && (
           <div className="account">
             <span className="account-name">{user.discordUsername}</span>
@@ -88,48 +98,56 @@ export function App() {
       </header>
 
       <main>
-        <Formation shields={shields}>
-          {!user ? (
-            <>
-              <h1 className="headline">Shields together.</h1>
-              <p className="lede">
-                Testudo keeps your Travian alliance's defense calls up to date from the game
-                itself. Three shields put you in formation, and the first is signing in.
-              </p>
-              <a className="button" href="/api/auth/discord">
-                Sign in with Discord
-              </a>
-            </>
-          ) : locked === shields.length ? (
-            <>
-              <h1 className="headline">In formation.</h1>
-              <p className="lede">
-                Testudo syncs your account as you play. There is nothing more to set up here.
-              </p>
-            </>
-          ) : (
-            <>
-              <h1 className="headline">{locked} of 3 shields locked.</h1>
-              <p className="lede">
-                {!extensionConnected
-                  ? 'Install the Testudo browser extension. This page notices it by itself and locks the second shield.'
-                  : user.canCreateGroups
-                    ? "Join your alliance's Discord server to be added to its group, or create a group below."
-                    : "Join your alliance's Discord server. You are added to its group the next time you open this page."}
-              </p>
-            </>
-          )}
-        </Formation>
+        {user && callId ? (
+          <Call id={callId} userId={user.id} />
+        ) : user && group ? (
+          <Calls group={group} />
+        ) : user && groupId && !groups ? null : (
+          <>
+            <Formation shields={shields}>
+              {!user ? (
+                <>
+                  <h1 className="headline">Shields together.</h1>
+                  <p className="lede">
+                    Testudo keeps your Travian alliance's defense calls up to date from the game
+                    itself. Three shields put you in formation, and the first is signing in.
+                  </p>
+                  <a className="button" href="/api/auth/discord">
+                    Sign in with Discord
+                  </a>
+                </>
+              ) : locked === shields.length ? (
+                <>
+                  <h1 className="headline">In formation.</h1>
+                  <p className="lede">
+                    Testudo syncs your account as you play. There is nothing more to set up here.
+                  </p>
+                </>
+              ) : (
+                <>
+                  <h1 className="headline">{locked} of 3 shields locked.</h1>
+                  <p className="lede">
+                    {!extensionConnected
+                      ? 'Install the Testudo browser extension. This page notices it by itself and locks the second shield.'
+                      : user.canCreateGroups
+                        ? "Join your alliance's Discord server to be added to its group, or create a group below."
+                        : "Join your alliance's Discord server. You are added to its group the next time you open this page."}
+                  </p>
+                </>
+              )}
+            </Formation>
 
-        {user && groups && (
-          <Groups
-            groups={groups}
-            conflicts={conflicts}
-            canCreate={user.canCreateGroups}
-            onChanged={() => void loadGroups()}
-          />
+            {user && groups && (
+              <Groups
+                groups={groups}
+                conflicts={conflicts}
+                canCreate={user.canCreateGroups}
+                onChanged={() => void loadGroups()}
+              />
+            )}
+            {user?.isOwner && <Owner />}
+          </>
         )}
-        {user?.isOwner && <Owner />}
       </main>
     </div>
   )

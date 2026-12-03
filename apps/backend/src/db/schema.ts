@@ -87,6 +87,9 @@ export const groups = pgTable(
     name: text().notNull(),
     discordGuildId: text().notNull(),
     defChannelId: text().notNull(),
+    // A new call pings the defenders who have a village within this many fields of
+    // the attacked one.
+    pingDistance: smallint().notNull().default(30),
     // The Travian alliance the group plays as, chosen by an admin. Its size on the
     // map is what "how much of the alliance uses Testudo" is measured against.
     travianAllianceId: integer(),
@@ -120,6 +123,8 @@ export const memberships = pgTable(
     // What an admin of the group added by hand. The higher of the two counts, so
     // read a member's role with roleOf and not from either column.
     givenRole: membershipRole(),
+    // Marked by an admin as somebody to ping about attacks near their villages.
+    defender: boolean().notNull().default(false),
   },
   (t) => [
     primaryKey({ columns: [t.groupId, t.userId] }),
@@ -205,6 +210,9 @@ export const defCalls = pgTable(
     upkeepNeeded: integer(),
     note: text(),
     status: defCallStatus().notNull().default('draft'),
+    // Where the call's message was posted. The group's def channel can change while
+    // the call is open, and the message stays where it is.
+    discordChannelId: text(),
     discordMessageId: text(),
     createdByUserId: ref().references(() => users.id),
     createdAt: instant().notNull().defaultNow(),

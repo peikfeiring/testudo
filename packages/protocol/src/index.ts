@@ -44,6 +44,12 @@ export type GroupSettings = {
   // to choose from.
   allianceId: number | null
   alliances: { id: number; tag: string; players: number }[]
+  // Where the bot posts new def calls, and how many fields from the attacked village
+  // a defender's village may be for them to be pinged.
+  defChannelId: string
+  pingDistance: number
+  // The text channels of the group's Discord server. Null while the bot cannot see it.
+  channels: { id: string; name: string }[] | null
   // Everyone in the group who has signed in or answered a call.
   people: {
     userId: number
@@ -51,6 +57,8 @@ export type GroupSettings = {
     discordRole: Role
     // Added by an admin by hand. The higher of the two roles counts.
     givenRole: 'def_leader' | 'admin' | null
+    // Pinged about attacks near their villages.
+    defender: boolean
   }[]
 }
 

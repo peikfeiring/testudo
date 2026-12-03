@@ -25,6 +25,9 @@ const canManage = async (guildId: string, user: SessionUser) =>
 
 const NOT_IN_GROUP = 'You are not in that group.'
 const NOT_ADMIN = 'Only an admin of the group can change its settings.'
+const NOT_A_MEMBER = 'That person is not in this group.'
+// No two villages on a Travian map are further apart than this.
+const MAX_PING_DISTANCE = 600
 
 // The group, if the user is a member of it, with their role in it.
 async function groupOf(userId: number, groupId: number) {
@@ -33,6 +36,9 @@ async function groupOf(userId: number, groupId: number) {
     .select({
       id: groups.id,
       gameworldId: groups.gameworldId,
+      guildId: groups.discordGuildId,
+      defChannelId: groups.defChannelId,
+      pingDistance: groups.pingDistance,
       allianceId: groups.travianAllianceId,
       role: roleOf,
     })
@@ -192,6 +198,7 @@ export const groupRoutes = new Hono<{ Variables: { user: SessionUser } }>()
         name: users.discordUsername,
         discordRole: memberships.role,
         givenRole: memberships.givenRole,
+        defender: memberships.defender,
       })
       .from(memberships)
       .innerJoin(users, eq(users.id, memberships.userId))
@@ -200,8 +207,53 @@ export const groupRoutes = new Hono<{ Variables: { user: SessionUser } }>()
     return c.json({
       allianceId: group.allianceId,
       alliances: await alliancesOn(group.gameworldId),
+      defChannelId: group.defChannelId,
+      pingDistance: group.pingDistance,
+      channels: guildOptions(group.guildId)?.channels ?? null,
       people,
     } as GroupSettings)
+  })
+  .put('/groups/:groupId/def-calls', async (c) => {
+    const group = await groupOf(c.get('user').id, Number(c.req.param('groupId')))
+    if (!group) return c.json({ error: NOT_IN_GROUP }, 403)
+    if (group.role !== 'admin') return c.json({ error: NOT_ADMIN }, 403)
+    const body = (await c.req.json().catch(() => null)) as Record<string, unknown> | null
+    const { defChannelId, pingDistance } = body ?? {}
+    // The channel the group already has stays valid while the bot cannot see the server.
+    const channelIsKnown =
+      defChannelId === group.defChannelId ||
+      guildOptions(group.guildId)?.channels.some((channel) => channel.id === defChannelId)
+    if (!channelIsKnown) {
+      return c.json({ error: "Pick a channel from the group's Discord server." }, 400)
+    }
+    const distance = Number.isInteger(pingDistance) ? (pingDistance as number) : 0
+    if (distance < 1 || distance > MAX_PING_DISTANCE) {
+      return c.json({ error: `Give the distance in fields, from 1 to ${MAX_PING_DISTANCE}.` }, 400)
+    }
+    await db
+      .update(groups)
+      .set({ defChannelId: defChannelId as string, pingDistance: distance })
+      .where(eq(groups.id, group.id))
+    return c.body(null, 204)
+  })
+  .put('/groups/:groupId/people/:userId/defender', async (c) => {
+    const group = await groupOf(c.get('user').id, Number(c.req.param('groupId')))
+    if (!group) return c.json({ error: NOT_IN_GROUP }, 403)
+    if (group.role !== 'admin') return c.json({ error: NOT_ADMIN }, 403)
+    const userId = Number(c.req.param('userId'))
+    const body = (await c.req.json().catch(() => null)) as { defender?: unknown } | null
+    if (typeof body?.defender !== 'boolean') {
+      return c.json({ error: 'Say whether the person is a defender.' }, 400)
+    }
+    const changed = Number.isInteger(userId)
+      ? await db
+          .update(memberships)
+          .set({ defender: body.defender })
+          .where(and(eq(memberships.groupId, group.id), eq(memberships.userId, userId)))
+          .returning({ userId: memberships.userId })
+      : []
+    if (changed.length === 0) return c.json({ error: NOT_A_MEMBER }, 404)
+    return c.body(null, 204)
   })
   .put('/groups/:groupId/people/:userId/role', async (c) => {
     const group = await groupOf(c.get('user').id, Number(c.req.param('groupId')))
@@ -224,7 +276,7 @@ export const groupRoutes = new Hono<{ Variables: { user: SessionUser } }>()
           .where(and(eq(memberships.groupId, group.id), eq(memberships.userId, userId)))
           .returning({ userId: memberships.userId })
       : []
-    if (changed.length === 0) return c.json({ error: 'That person is not in this group.' }, 404)
+    if (changed.length === 0) return c.json({ error: NOT_A_MEMBER }, 404)
     return c.body(null, 204)
   })
   .get('/discord/guilds', async (c) => {

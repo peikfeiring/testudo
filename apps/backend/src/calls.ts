@@ -100,6 +100,51 @@ export async function loadCalls(where: SQL | undefined): Promise<DefCall[]> {
   })
 }
 
+// Discord allows a hundred mentions in a message; far fewer keeps a ping meaningful.
+const MAX_PINGS = 25
+
+// The Discord ids of the defenders to ping about a new call: those with a synced
+// village within the given distance of the target, nearest first. Whoever plays the
+// attacked account or made the call knows already. The distance is a straight line
+// and ignores that the map wraps around at its edges.
+async function defendersNear(call: typeof defCalls.$inferSelect, distance: number) {
+  const theirs = await db
+    .select({
+      userId: users.id,
+      discordUserId: users.discordUserId,
+      x: villages.x,
+      y: villages.y,
+    })
+    .from(villages)
+    .innerJoin(accountUsers, eq(accountUsers.accountId, villages.accountId))
+    .innerJoin(
+      memberships,
+      and(
+        eq(memberships.groupId, villages.groupId),
+        eq(memberships.userId, accountUsers.userId),
+        eq(memberships.defender, true),
+      ),
+    )
+    .innerJoin(users, eq(users.id, accountUsers.userId))
+    .where(eq(villages.groupId, call.groupId))
+  const away = (village: { x: number; y: number }) =>
+    Math.hypot(village.x - call.targetX, village.y - call.targetY)
+  const knows = new Set(theirs.filter((village) => away(village) === 0).map((v) => v.userId))
+  const nearest = new Map<string, number>()
+  for (const village of theirs) {
+    if (knows.has(village.userId) || village.userId === call.createdByUserId) continue
+    if (away(village) > distance) continue
+    nearest.set(
+      village.discordUserId,
+      Math.min(away(village), nearest.get(village.discordUserId) ?? Infinity),
+    )
+  }
+  return [...nearest]
+    .sort((a, b) => a[1] - b[1])
+    .slice(0, MAX_PINGS)
+    .map(([discordUserId]) => discordUserId)
+}
+
 // Brings the call's Discord message up to date, or posts it for a new call. Discord
 // being down, or the bot lacking a permission, must not undo what the member just
 // did, so a failure is logged and the call carries on in the web UI alone.
@@ -107,16 +152,31 @@ async function publishCall(callId: number, isNew = false) {
   try {
     const [call] = await loadCalls(eq(defCalls.id, callId))
     const [posted] = await db
-      .select({ channelId: groups.defChannelId, messageId: defCalls.discordMessageId })
+      .select({
+        row: defCalls,
+        defChannelId: groups.defChannelId,
+        pingDistance: groups.pingDistance,
+      })
       .from(defCalls)
       .innerJoin(groups, eq(groups.id, defCalls.groupId))
       .where(eq(defCalls.id, callId))
     if (!call || !posted) return
-    if (posted.messageId) {
-      await editCallMessage(posted.channelId, posted.messageId, callMessage(call))
+    const { discordChannelId, discordMessageId } = posted.row
+    if (discordChannelId && discordMessageId) {
+      await editCallMessage(discordChannelId, discordMessageId, callMessage(call))
     } else if (isNew) {
-      const messageId = await sendCallMessage(posted.channelId, callMessage(call), callPlace(call))
-      await db.update(defCalls).set({ discordMessageId: messageId }).where(eq(defCalls.id, callId))
+      const messageId = await sendCallMessage(
+        posted.defChannelId,
+        callMessage(call),
+        callPlace(call),
+        await defendersNear(posted.row, posted.pingDistance),
+      )
+      if (messageId) {
+        await db
+          .update(defCalls)
+          .set({ discordChannelId: posted.defChannelId, discordMessageId: messageId })
+          .where(eq(defCalls.id, callId))
+      }
     }
   } catch (error) {
     console.error(`call ${callId}: its Discord message was not updated`, error)

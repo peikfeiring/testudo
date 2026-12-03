@@ -52,10 +52,22 @@ async function textChannel(channelId: string) {
   return channel
 }
 
-// Returns the id of the posted message, or null when no bot is running.
-export async function sendCallMessage(channelId: string, message: CallMessage, threadName: string) {
+// Posts the message and mentions the given Discord users above it. Returns the id
+// of the posted message, or null when no bot is running.
+export async function sendCallMessage(
+  channelId: string,
+  message: CallMessage,
+  threadName: string,
+  pingUserIds: string[],
+) {
   if (!bot.isReady()) return null
-  const sent = await (await textChannel(channelId)).send(message)
+  const ping = pingUserIds.length
+    ? {
+        content: `Nearby: ${pingUserIds.map((id) => `<@${id}>`).join(' ')}`,
+        allowedMentions: { users: pingUserIds },
+      }
+    : {}
+  const sent = await (await textChannel(channelId)).send({ ...message, ...ping })
   // A server that does not let the bot open threads still gets the call.
   await sent.startThread({ name: threadName.slice(0, 100) }).catch(console.error)
   return sent.id

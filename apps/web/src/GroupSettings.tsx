@@ -5,7 +5,8 @@ import { Link } from './route.tsx'
 
 export function GroupSettings({ group, userId }: { group: Group; userId: number }) {
   const [settings, setSettings] = useState<Settings | null | undefined>()
-  const [allianceSaved, setAllianceSaved] = useState(false)
+  const [saved, setSaved] = useState<'alliance' | 'def calls' | null>(null)
+  const [error, setError] = useState('')
 
   const load = useCallback(async () => {
     const res = await fetch(`/api/groups/${group.id}/settings`)
@@ -13,7 +14,8 @@ export function GroupSettings({ group, userId }: { group: Group; userId: number 
   }, [group.id])
   useEffect(() => {
     setSettings(undefined)
-    setAllianceSaved(false)
+    setSaved(null)
+    setError('')
     void load()
   }, [load])
 
@@ -25,7 +27,42 @@ export function GroupSettings({ group, userId }: { group: Group; userId: number 
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ allianceId: chosen ? Number(chosen) : null }),
     })
-    setAllianceSaved(res.ok)
+    setSaved(res.ok ? 'alliance' : null)
+  }
+
+  async function saveDefCalls(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const form = new FormData(event.currentTarget)
+    const res = await fetch(`/api/groups/${group.id}/def-calls`, {
+      method: 'PUT',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        // Without the list of channels there is no field, and the channel stays as it is.
+        defChannelId: form.get('defChannelId') ?? settings?.defChannelId,
+        pingDistance: Number(form.get('pingDistance')),
+      }),
+    })
+    setSaved(res.ok ? 'def calls' : null)
+    setError(res.ok ? '' : ((await res.json().catch(() => null))?.error ?? 'That was not saved.'))
+  }
+
+  async function markDefender(personId: number, defender: boolean) {
+    // The tick shows at once; the reload below puts it back if the change was refused.
+    setSettings(
+      (current) =>
+        current && {
+          ...current,
+          people: current.people.map((person) =>
+            person.userId === personId ? { ...person, defender } : person,
+          ),
+        },
+    )
+    await fetch(`/api/groups/${group.id}/people/${personId}/defender`, {
+      method: 'PUT',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ defender }),
+    })
+    await load()
   }
 
   async function giveRole(personId: number, role: string) {
@@ -68,7 +105,7 @@ export function GroupSettings({ group, userId }: { group: Group; userId: number 
                     <select
                       name="allianceId"
                       defaultValue={settings.allianceId ?? ''}
-                      onChange={() => setAllianceSaved(false)}
+                      onChange={() => setSaved(null)}
                     >
                       <option value="">None</option>
                       {settings.alliances.map((option) => (
@@ -83,7 +120,7 @@ export function GroupSettings({ group, userId }: { group: Group; userId: number 
                   </label>
                   <div className="form-actions">
                     <button className="button button-small">Save alliance</button>
-                    {allianceSaved && (
+                    {saved === 'alliance' && (
                       <span className="tag" role="status">
                         Saved
                       </span>
@@ -98,11 +135,71 @@ export function GroupSettings({ group, userId }: { group: Group; userId: number 
 
       {settings && (
         <section className="section">
-          <h2 className="section-title">Roles</h2>
+          <h2 className="section-title">Def calls</h2>
+          <form className="card" onSubmit={saveDefCalls} onChange={() => setSaved(null)}>
+            <div className="card-body">
+              {settings.channels ? (
+                <label className="field">
+                  <span className="field-label">Channel for def calls</span>
+                  <select name="defChannelId" defaultValue={settings.defChannelId}>
+                    {settings.channels.map((channel) => (
+                      <option key={channel.id} value={channel.id}>
+                        #{channel.name}
+                      </option>
+                    ))}
+                  </select>
+                  <span className="field-hint">
+                    New calls are posted here. A call that is already open stays where it is.
+                  </span>
+                </label>
+              ) : (
+                <p className="field-hint field">
+                  The channel cannot be changed right now, because the Testudo bot does not see
+                  this group's Discord server. Check that the bot is still in it.
+                </p>
+              )}
+              <label className="field field-last">
+                <span className="field-label">Ping defenders within</span>
+                <input
+                  name="pingDistance"
+                  type="number"
+                  min={1}
+                  max={600}
+                  required
+                  defaultValue={settings.pingDistance}
+                />
+                <span className="field-hint">
+                  In fields. When a call is posted, the bot mentions the defenders who have a
+                  synced village within this distance of the attacked one. Tick who is a defender
+                  in the list below.
+                </span>
+              </label>
+              {error && (
+                <p className="error" role="alert">
+                  {error}
+                </p>
+              )}
+              <div className="form-actions">
+                <button className="button button-small">Save def calls</button>
+                {saved === 'def calls' && (
+                  <span className="tag" role="status">
+                    Saved
+                  </span>
+                )}
+              </div>
+            </div>
+          </form>
+        </section>
+      )}
+
+      {settings && (
+        <section className="section">
+          <h2 className="section-title">Roles and defenders</h2>
           <p className="section-hint">
             Whoever can manage the group's Discord server is an admin, and everyone else joins as
-            a member. Add the def leader or admin role here. People are listed once they have
-            signed in or answered a call.
+            a member. Add the def leader or admin role here, and tick the people to ping about
+            attacks near their villages. People are listed once they have signed in or answered a
+            call.
           </p>
           <div className="card">
             <ul className="rows">
@@ -110,6 +207,15 @@ export function GroupSettings({ group, userId }: { group: Group; userId: number 
                 <li key={person.userId} className="row row-centered">
                   <span className="row-name">{person.name}</span>
                   <span className="row-meta">{ROLE_LABEL[person.discordRole]} in Discord</span>
+                  <label className="check">
+                    <input
+                      type="checkbox"
+                      checked={person.defender}
+                      aria-label={`${person.name} is a defender`}
+                      onChange={(event) => void markDefender(person.userId, event.target.checked)}
+                    />
+                    Defender
+                  </label>
                   {person.userId === userId ? (
                     <span className="tag" data-quiet="true">
                       You

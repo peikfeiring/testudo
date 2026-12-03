@@ -120,7 +120,7 @@ Acceptance criteria:
 
 Phase 1 delivers one complete loop: an attack is seen, a call goes out in Discord, members send troops, and the call tracks itself to a close. Nothing outside that loop belongs in this phase.
 
-Status on 2026-12-03: calls made by hand work from start to finish. A member creates a call in the web UI, the bot posts it and keeps the message current, members answer and log sent troops from Discord or the web UI, and the call closes at landing time. Not built yet: the two rally point parsers and everything that depends on them (drafts from captured attacks, verified reinforcements, parser failure reports), a ping role for new calls, and a page to change a group's settings.
+Status on 2026-12-03: calls made by hand work from start to finish. A member creates a call in the web UI, the bot posts it and keeps the message current, members answer and log sent troops from Discord or the web UI, and the call closes at landing time. Not built yet: the two rally point parsers and everything that depends on them (drafts from captured attacks, verified reinforcements).
 
 ### Carried over from phase 0
 
@@ -166,6 +166,7 @@ Discord bot:
 - Buttons: "I'm sending", "Can't help", "Log sent troops" and "Cancel call". Pressing one needs no earlier sign-in to the web UI.
 - A press is answered only on the message this installation posted for that call.
 - Landing times shown with Discord timestamps so each member sees their own local time.
+- A new call mentions the defenders with a synced village near the attacked one. An admin marks who is a defender and sets the distance in fields. The attacked player and the caller are left out, and so is everybody past the 25 nearest.
 
 Web UI:
 
@@ -173,7 +174,7 @@ Web UI:
 - An owner-only page for granting and removing the right to create groups.
 - Group creation: an admin adds the bot to their Discord server, then picks that server, the gameworld, and the def channel. Roles are given afterwards, on the group's settings page.
 - A dashboard per group as the main page, with a group selector at the top: the drafts and open calls, and the alliance's status (members, synced accounts, how much of the alliance on the map is synced). Only def leaders and admins get the status, and only while a player of the alliance is still missing.
-- A settings page per group for its admins: the group's alliance, who has which role, and adding one by hand.
+- A settings page per group for its admins: the group's alliance, the def channel, how near a defender must be to be pinged, who has which role and who is a defender.
 - On the dashboard, a member's own readiness as shields: the extension connected, and everything it reads for their accounts less than 24 hours old. Each new kind of capture adds a shield.
 - A page per call showing who sent what.
 - A form to create a call by hand from coordinates, landing time and amount.

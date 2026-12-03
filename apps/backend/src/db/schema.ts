@@ -64,6 +64,14 @@ export const sessions = pgTable('sessions', {
   expiresAt: instant().notNull(),
 })
 
+export const extensionTokens = pgTable('extension_tokens', {
+  // SHA-256 of the token the extension holds. Deleting the row revokes the extension.
+  id: text().primaryKey(),
+  userId: ref()
+    .notNull()
+    .references(() => users.id, { onDelete: 'cascade' }),
+})
+
 export const groups = pgTable(
   'groups',
   {

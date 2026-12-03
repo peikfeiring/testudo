@@ -12,6 +12,7 @@
   },
   "devDependencies": {
     "@testudo/parsers": "workspace:*",
+    "@testudo/protocol": "workspace:*",
     "typescript": "^7.0.2",
     "wxt": "^0.21.5"
   }

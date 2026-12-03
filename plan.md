@@ -91,7 +91,7 @@ Agent tasks:
 - [x] Set up one repository holding the extension, backend, web UI, bot and a shared parsers package.
 - [x] Create the database schema for the phase 1 entities in Data model.
 - [x] Build Discord login for the web UI.
-- [ ] Build the extension pairing flow: the member signs in on the web UI and the extension connects without pasting a key.
+- [x] Build the extension pairing flow: the member signs in on the web UI and the extension connects without pasting a key.
 - [ ] Import map data for one gameworld and refresh it daily.
 - [ ] Add an automated test that fails if the extension sends any request to a Travian host.
 - [ ] Set up deployment and error reporting.

@@ -13,7 +13,7 @@ const SESSION_SECONDS = 30 * 24 * 60 * 60
 const redirectUri = `${env.publicUrl}/api/auth/discord/callback`
 const secure = env.publicUrl.startsWith('https:')
 
-const sessionId = (token: string) => createHash('sha256').update(token).digest('hex')
+export const hashToken = (token: string) => createHash('sha256').update(token).digest('hex')
 
 export async function sessionUser(c: Context) {
   const token = getCookie(c, SESSION_COOKIE)
@@ -22,7 +22,7 @@ export async function sessionUser(c: Context) {
     .select({ id: users.id, discordUsername: users.discordUsername })
     .from(sessions)
     .innerJoin(users, eq(users.id, sessions.userId))
-    .where(and(eq(sessions.id, sessionId(token)), gt(sessions.expiresAt, new Date())))
+    .where(and(eq(sessions.id, hashToken(token)), gt(sessions.expiresAt, new Date())))
   return user ?? null
 }
 
@@ -90,7 +90,7 @@ export const auth = new Hono()
 
     const token = randomBytes(32).toString('base64url')
     await db.insert(sessions).values({
-      id: sessionId(token),
+      id: hashToken(token),
       userId: user!.id,
       expiresAt: new Date(Date.now() + SESSION_SECONDS * 1000),
     })
@@ -105,7 +105,7 @@ export const auth = new Hono()
   })
   .post('/logout', async (c) => {
     const token = getCookie(c, SESSION_COOKIE)
-    if (token) await db.delete(sessions).where(eq(sessions.id, sessionId(token)))
+    if (token) await db.delete(sessions).where(eq(sessions.id, hashToken(token)))
     deleteCookie(c, SESSION_COOKIE, { path: '/' })
     return c.body(null, 204)
   })

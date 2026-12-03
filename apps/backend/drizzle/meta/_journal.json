@@ -15,6 +15,13 @@
       "when": 1796288771801,
       "tag": "0001_sessions",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796289210273,
+      "tag": "0002_extension_tokens",
+      "breakpoints": true
     }
   ]
 }

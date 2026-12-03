@@ -78,7 +78,7 @@ Attribute every capture to the account shown on the page, not to the logged-in u
 Groups and membership follow these rules:
 
 - One Discord server can hold several groups, one per gameworld. Each has its own def channel and def leader role.
-- A user who is in a group's Discord server is a member of that group. Their role comes from Discord: Manage Server gives admin, the group's def leader role gives def leader, anyone else is a member.
+- A user who is in a group's Discord server is a member of that group. Their role comes from Discord: Manage Server gives admin, the group's def leader role gives def leader, anyone else is a member. A group without a def leader role treats every member as a def leader.
 - A user belongs to at most one group per gameworld. If two of their Discord servers have a group on the same gameworld, they stay in the one they joined first, so one alliance's data never reaches another.
 - A capture goes to the group the user belongs to on the gameworld of the captured page.
 
@@ -162,7 +162,7 @@ Discord bot:
 Web UI:
 
 - Onboarding: sign in with Discord, install the extension, see it connect.
-- Group creation: an admin adds the bot to their Discord server, then picks that server, the gameworld, the def channel and the def leader role.
+- Group creation: an admin adds the bot to their Discord server, then picks that server, the gameworld, the def channel and, optionally, a def leader role.
 - A list of drafts and open calls, and a page per call showing who sent what.
 - A form to create a call by hand from coordinates, landing time and amount.
 - A way to add a reinforcement by hand, marked as unverified.

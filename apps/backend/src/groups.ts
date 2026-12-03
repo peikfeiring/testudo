@@ -60,7 +60,7 @@ export const groupRoutes = new Hono<{ Variables: { user: SessionUser } }>()
     const name = text('name')
     const guildId = text('guildId')
     const defChannelId = text('defChannelId')
-    const defLeaderRoleId = text('defLeaderRoleId')
+    const defLeaderRoleId = text('defLeaderRoleId') || null
     const host = text('gameworld')
     const gameworld = URL.canParse(host)
       ? gameworldFromUrl(host)
@@ -75,10 +75,9 @@ export const groupRoutes = new Hono<{ Variables: { user: SessionUser } }>()
     }
     if (!(await canManage(guildId, user))) return c.json({ error: 'forbidden' }, 403)
     const options = guildOptions(guildId)
-    if (
-      !options?.channels.some((channel) => channel.id === defChannelId) ||
-      !options.roles.some((role) => role.id === defLeaderRoleId)
-    ) {
+    const roleIsKnown =
+      defLeaderRoleId === null || options?.roles.some((role) => role.id === defLeaderRoleId)
+    if (!options?.channels.some((channel) => channel.id === defChannelId) || !roleIsKnown) {
       return c.json({ error: 'Pick a channel and a role from that Discord server.' }, 400)
     }
 

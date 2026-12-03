@@ -84,7 +84,8 @@ export const groups = pgTable(
     name: text().notNull(),
     discordGuildId: text().notNull(),
     defChannelId: text().notNull(),
-    defLeaderRoleId: text().notNull(),
+    // null: every member of the group is a def leader.
+    defLeaderRoleId: text(),
   },
   (t) => [
     unique().on(t.discordGuildId, t.gameworldId),

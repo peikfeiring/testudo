@@ -40,7 +40,7 @@ export async function syncMemberships(user: { id: number; discordUserId: string 
       userId: user.id,
       role: member.canManage
         ? 'admin'
-        : member.roleIds.includes(group.defLeaderRoleId)
+        : group.defLeaderRoleId === null || member.roleIds.includes(group.defLeaderRoleId)
           ? 'def_leader'
           : 'member',
     })

@@ -39,7 +39,13 @@ const join = (guildId: string, user: { id: string }, member: Partial<Member> = {
 
 const get = (path: string, user: { id: string }) =>
   app.request(path, { headers: { cookie: sessions[user.id]! } })
-const createGroup = (user: { id: string }, guildId: string, gameworld: string, name = 'Group') =>
+const createGroup = (
+  user: { id: string },
+  guildId: string,
+  gameworld: string,
+  name = 'Group',
+  defLeaderRoleId = `${guildId}-leader`,
+) =>
   app.request('/api/groups', {
     method: 'POST',
     headers: { cookie: sessions[user.id]!, 'content-type': 'application/json' },
@@ -48,7 +54,7 @@ const createGroup = (user: { id: string }, guildId: string, gameworld: string, n
       guildId,
       gameworld,
       defChannelId: `${guildId}-def`,
-      defLeaderRoleId: `${guildId}-leader`,
+      defLeaderRoleId,
     }),
   })
 const myGroups = async (user: { id: string }) =>
@@ -136,6 +142,14 @@ test('members get their role from Discord, and lose the group when they leave th
   expect((await myGroups(plain)).groups).toEqual([])
 })
 
+test('without a def leader role, every member is a def leader', async () => {
+  expect((await createGroup(admin, BETA, world(3), 'Beta open', '')).status).toBe(201)
+  join(BETA, plain)
+  const beta = (await myGroups(plain)).groups.filter((group) => group.name === 'Beta open')
+  expect(beta.map((group) => group.role)).toEqual(['def_leader'])
+  discord.members.delete(`${BETA}:${plain.id}`)
+})
+
 test('a member of two Discord servers with groups on one gameworld stays in the first', async () => {
   join(ALPHA, plain)
   expect((await myGroups(plain)).groups.map((group) => group.name)).toEqual(['Alpha one', 'Alpha two'])
@@ -143,7 +157,7 @@ test('a member of two Discord servers with groups on one gameworld stays in the 
   expect((await createGroup(admin, BETA, world(1), 'Beta one')).status).toBe(201)
   join(BETA, plain)
   const { groups, conflicts } = await myGroups(plain)
-  expect(groups.map((group) => group.name)).toEqual(['Alpha one', 'Alpha two'])
+  expect(groups.map((group) => group.name)).toEqual(['Alpha one', 'Alpha two', 'Beta open'])
   expect(conflicts).toEqual([{ group: 'Beta one', keptGroup: 'Alpha one' }])
 })
 

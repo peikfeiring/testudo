@@ -1,5 +1,6 @@
 import { ChannelType, DiscordAPIError, PermissionFlagsBits, RESTJSONErrorCodes } from 'discord.js'
 import { bot } from './bot.ts'
+import type { CallMessage } from './call-message.ts'
 import { env } from './env.ts'
 
 // View channels, send messages, embed links, read history, create public threads,
@@ -49,4 +50,24 @@ export function guildOptions(guildId: string) {
       .filter((role) => role.id !== guild.id && !role.managed)
       .map((role) => ({ id: role.id, name: role.name })),
   }
+}
+
+async function textChannel(channelId: string) {
+  const channel = await bot.channels.fetch(channelId)
+  if (channel?.type !== ChannelType.GuildText) throw new Error(`${channelId} is not a text channel`)
+  return channel
+}
+
+// Returns the id of the posted message, or null when no bot is running.
+export async function sendCallMessage(channelId: string, message: CallMessage, threadName: string) {
+  if (!bot.isReady()) return null
+  const sent = await (await textChannel(channelId)).send(message)
+  // A server that does not let the bot open threads still gets the call.
+  await sent.startThread({ name: threadName.slice(0, 100) }).catch(console.error)
+  return sent.id
+}
+
+export async function editCallMessage(channelId: string, messageId: string, message: CallMessage) {
+  if (!bot.isReady()) return
+  await (await textChannel(channelId)).messages.edit(messageId, message)
 }

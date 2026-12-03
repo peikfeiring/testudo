@@ -2,6 +2,7 @@ import type { DefCall } from '@testudo/protocol'
 import { and, eq, inArray, lte, sql, type SQL } from 'drizzle-orm'
 import { Hono, type Context } from 'hono'
 import { sessionUser } from './auth.ts'
+import { callMessage, callPlace } from './call-message.ts'
 import { db } from './db/client.ts'
 import {
   accountUsers,
@@ -14,6 +15,7 @@ import {
   users,
   villages,
 } from './db/schema.ts'
+import { editCallMessage, sendCallMessage } from './discord.ts'
 import { syncMembershipsIfStale } from './memberships.ts'
 
 type SessionUser = NonNullable<Awaited<ReturnType<typeof sessionUser>>>
@@ -98,6 +100,29 @@ export async function loadCalls(where: SQL | undefined): Promise<DefCall[]> {
   })
 }
 
+// Brings the call's Discord message up to date, or posts it for a new call. Discord
+// being down, or the bot lacking a permission, must not undo what the member just
+// did, so a failure is logged and the call carries on in the web UI alone.
+async function publishCall(callId: number, isNew = false) {
+  try {
+    const [call] = await loadCalls(eq(defCalls.id, callId))
+    const [posted] = await db
+      .select({ channelId: groups.defChannelId, messageId: defCalls.discordMessageId })
+      .from(defCalls)
+      .innerJoin(groups, eq(groups.id, defCalls.groupId))
+      .where(eq(defCalls.id, callId))
+    if (!call || !posted) return
+    if (posted.messageId) {
+      await editCallMessage(posted.channelId, posted.messageId, callMessage(call))
+    } else if (isNew) {
+      const messageId = await sendCallMessage(posted.channelId, callMessage(call), callPlace(call))
+      await db.update(defCalls).set({ discordMessageId: messageId }).where(eq(defCalls.id, callId))
+    }
+  } catch (error) {
+    console.error(`call ${callId}: its Discord message was not updated`, error)
+  }
+}
+
 const roleIn = async (groupId: number, userId: number) =>
   (
     await db
@@ -161,7 +186,26 @@ export async function cancelCall(userId: number, callId: number | null): Promise
     .set({ status: 'cancelled' })
     .where(and(eq(defCalls.id, access.call.id), inProgress))
     .returning({ id: defCalls.id })
-  return cancelled.length ? null : 'closed'
+  if (!cancelled.length) return 'closed'
+  await publishCall(access.call.id)
+  return null
+}
+
+export async function setPledge(
+  userId: number,
+  callId: number | null,
+  response: 'sending' | 'cant_help',
+): Promise<Refusal | null> {
+  const access = await callAccess(userId, callId)
+  if (!access) return 'not_found'
+  const { call } = access
+  if (call.status !== 'open') return 'closed'
+  await db
+    .insert(pledges)
+    .values({ groupId: call.groupId, defCallId: call.id, userId, response })
+    .onConflictDoUpdate({ target: [pledges.defCallId, pledges.userId], set: { response } })
+  await publishCall(call.id)
+  return null
 }
 
 // Troops a member says they sent, for members without the extension. They count
@@ -185,6 +229,7 @@ export async function logSentTroops(
     upkeep,
     verified: false,
   })
+  await publishCall(call.id)
   return null
 }
 
@@ -208,15 +253,20 @@ export async function removeSentTroops(
       ),
     )
     .returning({ id: reinforcements.id })
-  return removed.length ? null : 'not_yours'
+  if (!removed.length) return 'not_yours'
+  await publishCall(access.call.id)
+  return null
 }
 
-export const closeLandedCalls = () =>
-  db
+export async function closeLandedCalls() {
+  const landed = await db
     .update(defCalls)
     .set({ status: 'landed' })
     .where(and(eq(defCalls.status, 'open'), lte(defCalls.landingAt, new Date())))
     .returning({ id: defCalls.id })
+  for (const call of landed) await publishCall(call.id)
+  return landed
+}
 
 const whole = (value: unknown) => {
   const number = typeof value === 'string' && value !== '' ? Number(value) : value
@@ -224,7 +274,8 @@ const whole = (value: unknown) => {
 }
 const between = (value: number | null, low: number, high: number): value is number =>
   value !== null && value >= low && value <= high
-const isUpkeep = (value: number | null): value is number => between(value, 1, MAX_UPKEEP)
+export const isUpkeep = (value: number | null): value is number =>
+  between(value, 1, MAX_UPKEEP)
 
 const NOT_IN_GROUP = 'You are not in that group.'
 const BAD_UPKEEP = 'Give the amount as crop upkeep, a whole number above zero.'
@@ -300,6 +351,7 @@ export const calls = new Hono<{ Variables: { user: SessionUser } }>()
         409,
       )
     }
+    await publishCall(created.id, true)
     const [call] = await loadCalls(eq(defCalls.id, created.id))
     return c.json(call, 201)
   })

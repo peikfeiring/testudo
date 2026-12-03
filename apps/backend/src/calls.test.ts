@@ -2,6 +2,7 @@ import type { DefCall } from '@testudo/protocol'
 import { eq } from 'drizzle-orm'
 import { afterAll, beforeAll, beforeEach, expect, test, vi } from 'vitest'
 import { app } from './app.ts'
+import type { CallMessage } from './call-message.ts'
 import { closeLandedCalls } from './calls.ts'
 import { db } from './db/client.ts'
 import {
@@ -21,8 +22,14 @@ const run = crypto.randomUUID().slice(0, 8)
 const GUILD = `guild-${run}`
 const LEADER_ROLE = `leader-role-${run}`
 
+const discord = vi.hoisted(() => ({
+  sendCallMessage: vi.fn(),
+  editCallMessage: vi.fn(),
+}))
+
 // A made-up Discord server: everyone but the outsider is in it, and one has the def leader role.
 vi.mock('./discord.ts', () => ({
+  ...discord,
   guildMember: async (guildId: string, userId: string) =>
     guildId !== GUILD || userId.startsWith('outsider')
       ? null
@@ -90,6 +97,8 @@ beforeAll(async () => {
 })
 
 beforeEach(async () => {
+  discord.sendCallMessage.mockReset().mockResolvedValue('message-1')
+  discord.editCallMessage.mockReset()
   await db.delete(reinforcements).where(eq(reinforcements.groupId, groupId))
   await db.delete(defCalls).where(eq(defCalls.groupId, groupId))
 })
@@ -120,6 +129,41 @@ test('a member calls for defense, and the call is open at once with the village 
   expect(landsIn).toBeGreaterThanOrEqual(3600_000)
   expect(landsIn).toBeLessThan(3605_000)
   expect((await openCalls(sender)).map((open) => open.id)).toEqual([call.id])
+})
+
+const description = (message: CallMessage) => message.embeds[0]!.description
+
+test('a new call is posted in the group\'s def channel, and every change edits that message', async () => {
+  const call = await created(caller)
+  expect(discord.sendCallMessage).toHaveBeenCalledExactlyOnceWith('c', expect.anything(), 'Hold (10|-20)')
+  expect(description(discord.sendCallMessage.mock.calls[0]![1])).toContain('**0 of 5,000**')
+  expect(discord.editCallMessage).not.toHaveBeenCalled()
+
+  await request(sender, 'POST', `/${call.id}/sent`, { upkeep: 1200 })
+  expect(discord.editCallMessage).toHaveBeenLastCalledWith('c', 'message-1', expect.anything())
+  expect(description(discord.editCallMessage.mock.lastCall![2])).toContain('**1,200 of 5,000**')
+
+  const [entry] = (await view(caller, call.id)).call.reinforcements
+  await request(sender, 'DELETE', `/${call.id}/sent/${entry!.id}`)
+  expect(description(discord.editCallMessage.mock.lastCall![2])).toContain('**0 of 5,000**')
+
+  await request(caller, 'POST', `/${call.id}/cancel`)
+  expect(discord.editCallMessage.mock.lastCall![2].embeds[0].title).toBe('Cancelled: Hold (10|-20)')
+  expect(discord.sendCallMessage).toHaveBeenCalledOnce()
+})
+
+test('a call is made even when Discord cannot be reached, and is then left out of Discord', async () => {
+  const quiet = vi.spyOn(console, 'error').mockImplementation(() => {})
+  discord.sendCallMessage.mockRejectedValue(new Error('Discord is down'))
+  const res = await create(caller)
+  expect(res.status).toBe(201)
+  const call = (await res.json()) as DefCall
+
+  expect((await request(sender, 'POST', `/${call.id}/sent`, { upkeep: 1200 })).status).toBe(204)
+  expect(discord.sendCallMessage).toHaveBeenCalledOnce()
+  expect(discord.editCallMessage).not.toHaveBeenCalled()
+  expect(quiet).toHaveBeenCalledOnce()
+  quiet.mockRestore()
 })
 
 test('a village that is not on the map yet can still be called for', async () => {
@@ -225,6 +269,7 @@ test('a call closes at its landing time, keeps what was sent and takes no more',
     .where(eq(defCalls.id, landing.id))
 
   expect(await closeLandedCalls()).toEqual([{ id: landing.id }])
+  expect(discord.editCallMessage.mock.lastCall![2].embeds[0].title).toBe('Landed: Hold (10|-20)')
   expect(await closeLandedCalls()).toEqual([])
 
   expect((await openCalls(caller)).map((call) => call.id)).toEqual([later.id])

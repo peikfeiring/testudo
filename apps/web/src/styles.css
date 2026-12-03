@@ -446,6 +446,12 @@ body {
   color: var(--muted);
 }
 
+.tag[data-alarm='true'] {
+  border-color: var(--madder);
+  background: var(--madder);
+  color: var(--surface);
+}
+
 /* Def calls */
 
 .call-row {

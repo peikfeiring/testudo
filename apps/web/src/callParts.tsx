@@ -48,6 +48,7 @@ export function Wall({ solid, hatched = 0, of }: { solid: number; hatched?: numb
 }
 
 export function Progress({ call }: { call: DefCall }) {
+  const sending = call.pledges.filter((pledge) => pledge.response === 'sending').length
   return (
     <span className="progress">
       <Wall
@@ -60,6 +61,12 @@ export function Progress({ call }: { call: DefCall }) {
         {call.upkeepSent.unverified > 0 && `, ${amount(call.upkeepSent.unverified)} unverified`}
       </span>
       {isFilled(call) && <span className="tag">Filled</span>}
+      {sending > 0 && <span className="tag">{sending} sending</span>}
+      {call.status === 'open' && sending === 0 && sentTotal(call) === 0 && (
+        <span className="tag" data-alarm="true">
+          No answer yet
+        </span>
+      )}
     </span>
   )
 }

@@ -1,10 +1,12 @@
 import { randomBytes } from 'node:crypto'
-import { eq } from 'drizzle-orm'
+import { and, desc, eq, notInArray } from 'drizzle-orm'
 import { Hono, type Context } from 'hono'
 import { hashToken, sessionUser } from './auth.ts'
 import { db } from './db/client.ts'
 import { extensionTokens, memberships, users } from './db/schema.ts'
 import { syncMembershipsIfStale } from './memberships.ts'
+
+const MAX_PAIRINGS = 5
 
 export async function extensionUser(c: Context) {
   const token = c.req.header('authorization')?.match(/^Bearer (.+)$/)?.[1]
@@ -35,7 +37,20 @@ export const extension = new Hono()
       .limit(1)
     if (!membership) return c.json({ error: 'not in a group' }, 403)
     const token = randomBytes(32).toString('base64url')
-    await db.insert(extensionTokens).values({ id: hashToken(token), userId: user.id })
+    // Every reinstall of the extension pairs again and forgets its old token, so
+    // without a limit a member's tokens pile up, each one valid for good.
+    await db.transaction(async (tx) => {
+      await tx.insert(extensionTokens).values({ id: hashToken(token), userId: user.id })
+      const latest = tx
+        .select({ id: extensionTokens.id })
+        .from(extensionTokens)
+        .where(eq(extensionTokens.userId, user.id))
+        .orderBy(desc(extensionTokens.createdAt))
+        .limit(MAX_PAIRINGS)
+      await tx
+        .delete(extensionTokens)
+        .where(and(eq(extensionTokens.userId, user.id), notInArray(extensionTokens.id, latest)))
+    })
     return c.json({ token })
   })
   .get('/status', async (c) => {

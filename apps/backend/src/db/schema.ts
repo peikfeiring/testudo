@@ -74,6 +74,7 @@ export const extensionTokens = pgTable('extension_tokens', {
   userId: ref()
     .notNull()
     .references(() => users.id, { onDelete: 'cascade' }),
+  createdAt: instant().notNull().defaultNow(),
 })
 
 export const groups = pgTable(

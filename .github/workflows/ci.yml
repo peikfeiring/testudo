@@ -38,7 +38,6 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm typecheck
-      - run: pnpm --filter @testudo/backend db:migrate
       - run: pnpm test
       - run: pnpm --filter @testudo/e2e exec playwright install --with-deps chromium
       - run: pnpm --filter @testudo/e2e e2e

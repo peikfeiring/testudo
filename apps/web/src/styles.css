@@ -278,6 +278,10 @@ body {
   font-size: 1.0625rem;
 }
 
+.row-grow {
+  flex: 1;
+}
+
 .row-meta {
   flex: 1;
   color: var(--muted);
@@ -500,6 +504,14 @@ body {
   text-transform: uppercase;
 }
 
+.field-last {
+  margin-bottom: 0;
+}
+
+.card-results {
+  border-top: 1px solid var(--line);
+}
+
 .field-hint {
   display: block;
   margin-top: 0.25rem;
@@ -525,6 +537,11 @@ body {
   background-repeat: no-repeat;
   background-position: right 0.875rem center;
   background-size: 0.75rem;
+}
+
+/* Safari draws its own rounded search box otherwise. */
+.field input[type='search'] {
+  appearance: none;
 }
 
 .field input::placeholder {

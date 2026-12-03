@@ -1,9 +1,12 @@
-import { eq } from 'drizzle-orm'
+import { eq, ilike } from 'drizzle-orm'
 import { Hono } from 'hono'
 import { sessionUser } from './auth.ts'
 import { db } from './db/client.ts'
 import { users } from './db/schema.ts'
 import { env } from './env.ts'
+
+const SEARCH_RESULTS = 10
+const MAX_ALLOWED = 500
 
 // The owner is whoever runs this Testudo, named by Discord user id in the settings.
 // They decide who may create groups.
@@ -14,8 +17,11 @@ export const admin = new Hono()
     if (user.discordUserId !== env.ownerDiscordUserId) return c.json({ error: 'forbidden' }, 403)
     await next()
   })
-  .get('/users', async (c) =>
-    c.json(
+  // Without a search: the people who may create groups. With one: the first few
+  // people whose Discord name contains it, whether they may or not.
+  .get('/users', async (c) => {
+    const search = c.req.query('search')?.trim()
+    return c.json(
       await db
         .select({
           id: users.id,
@@ -23,9 +29,15 @@ export const admin = new Hono()
           canCreateGroups: users.canCreateGroups,
         })
         .from(users)
-        .orderBy(users.discordUsername),
-    ),
-  )
+        .where(
+          search
+            ? ilike(users.discordUsername, `%${search.replace(/[\\%_]/g, '\\$&')}%`)
+            : eq(users.canCreateGroups, true),
+        )
+        .orderBy(users.discordUsername)
+        .limit(search ? SEARCH_RESULTS : MAX_ALLOWED),
+    )
+  })
   .put('/users/:id/can-create-groups', async (c) => {
     const body = (await c.req.json().catch(() => null)) as { allowed?: unknown } | null
     if (typeof body?.allowed !== 'boolean') return c.json({ error: 'malformed request' }, 400)

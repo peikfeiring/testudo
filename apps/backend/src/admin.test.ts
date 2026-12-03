@@ -7,7 +7,8 @@ import { env } from './env.ts'
 import { signIn } from './test/sign-in.ts'
 
 const owner = { id: env.ownerDiscordUserId!, username: 'owner' }
-const other = { id: `other-${crypto.randomUUID()}`, username: 'other' }
+const run = crypto.randomUUID().slice(0, 8)
+const other = { id: `other-${run}`, username: `Other${run}` }
 let ownerSession: string
 let otherSession: string
 
@@ -23,6 +24,13 @@ const allow = (session: string, userId: number, allowed: unknown) =>
     headers: { cookie: session, 'content-type': 'application/json' },
     body: JSON.stringify({ allowed }),
   })
+
+const listed = async (query: string) =>
+  (
+    (await (
+      await app.request(`/api/admin/users${query}`, { headers: { cookie: ownerSession } })
+    ).json()) as { discordUsername: string }[]
+  ).map((user) => user.discordUsername)
 
 beforeAll(async () => {
   ownerSession = await signIn(owner)
@@ -58,11 +66,28 @@ test('nobody else can list users or grant the right, not even to themselves', as
   expect((await me(otherSession)).canCreateGroups).toBe(false)
 })
 
-test('the owner sees every user, and bad requests are refused', async () => {
-  const res = await app.request('/api/admin/users', { headers: { cookie: ownerSession } })
-  const names = ((await res.json()) as { discordUsername: string }[]).map((u) => u.discordUsername)
-  expect(names).toEqual(expect.arrayContaining(['owner', 'other']))
+test('the owner finds a person by part of their Discord name, in any letter case', async () => {
+  expect(await listed(`?search=${run.slice(2, 8).toUpperCase()}`)).toEqual([other.username])
+  expect(await listed(`?search=nobody-${run}`)).toEqual([])
+})
 
+test('a search for % or _ matches those characters, not everybody', async () => {
+  expect(await listed('?search=%25')).toEqual([])
+  expect(await listed(`?search=${run}_`)).toEqual([])
+})
+
+test('without a search the owner sees only the people who may create groups', async () => {
+  const { id } = await me(otherSession)
+  expect(await listed('')).not.toContain(other.username)
+
+  await allow(ownerSession, id, true)
+  expect(await listed('')).toContain(other.username)
+
+  await allow(ownerSession, id, false)
+  expect(await listed('')).not.toContain(other.username)
+})
+
+test('bad requests are refused', async () => {
   const { id } = await me(otherSession)
   expect((await allow(ownerSession, id, 'yes')).status).toBe(400)
   expect((await allow(ownerSession, 999999999, true)).status).toBe(404)

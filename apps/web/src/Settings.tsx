@@ -1,0 +1,125 @@
+import { useCallback, useEffect, useState } from 'react'
+import { Link } from './route.tsx'
+
+type User = { id: number; discordUsername: string; canCreateGroups: boolean }
+
+const loadUsers = (query = '', signal?: AbortSignal): Promise<User[]> =>
+  fetch(`/api/admin/users${query}`, { signal }).then((res) => (res.ok ? res.json() : []))
+
+// The owner's page. onChanged tells the rest of the app that somebody's right
+// changed, which may be the owner's own.
+export function Settings({ onChanged }: { onChanged: () => void }) {
+  const [allowed, setAllowed] = useState<User[] | null>(null)
+  const [search, setSearch] = useState('')
+  const [found, setFound] = useState<User[] | null>(null)
+
+  const loadAllowed = useCallback(() => loadUsers().then(setAllowed), [])
+  useEffect(() => void loadAllowed(), [loadAllowed])
+
+  const name = search.trim()
+  useEffect(() => {
+    setFound(null)
+    if (!name) return
+    const lookup = new AbortController()
+    loadUsers(`?search=${encodeURIComponent(name)}`, lookup.signal)
+      .then(setFound)
+      .catch(() => {})
+    return () => lookup.abort()
+  }, [name])
+
+  async function setRight(user: User, canCreateGroups: boolean) {
+    const res = await fetch(`/api/admin/users/${user.id}/can-create-groups`, {
+      method: 'PUT',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ allowed: canCreateGroups }),
+    })
+    if (!res.ok) return
+    setFound((users) => users?.map((u) => (u.id === user.id ? { ...u, canCreateGroups } : u)) ?? null)
+    await loadAllowed()
+    onChanged()
+  }
+
+  return (
+    <>
+      <header className="page-head">
+        <Link className="back" to="/">
+          Your groups
+        </Link>
+        <h1 className="headline">Settings</h1>
+        <p className="lede">Only you, the owner of this Testudo, can open this page.</p>
+      </header>
+
+      <section className="section">
+        <h2 className="section-title">Who may create groups</h2>
+        <p className="section-hint">
+          They can add the bot to any Discord server they manage and create groups there. A group
+          keeps working when you remove its creator from this list.
+        </p>
+        <div className="card">
+          {allowed?.length === 0 ? (
+            <p className="empty">Nobody yet. Find a person below to allow them.</p>
+          ) : (
+            <ul className="rows">
+              {allowed?.map((user) => (
+                <li key={user.id} className="row">
+                  <span className="row-name row-grow">{user.discordUsername}</span>
+                  <button
+                    className="button-quiet button-small"
+                    onClick={() => void setRight(user, false)}
+                  >
+                    Remove
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </section>
+
+      <section className="section">
+        <h2 className="section-title">Allow someone</h2>
+        <div className="card">
+          <div className="card-body">
+            <label className="field field-last">
+              <span className="field-label">Find a person</span>
+              <input
+                type="search"
+                placeholder="Discord name"
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+              />
+              <span className="field-hint">
+                A person can be found once they have signed in to Testudo with Discord.
+              </span>
+            </label>
+          </div>
+          {found && (
+            <div className="card-results" aria-live="polite">
+              {found.length === 0 ? (
+                <p className="empty">Nobody with “{name}” in their name has signed in.</p>
+              ) : (
+                <ul className="rows">
+                  {found.map((user) => (
+                    <li key={user.id} className="row">
+                      <span className="row-name row-grow">{user.discordUsername}</span>
+                      {user.canCreateGroups ? (
+                        <span className="tag">May create groups</span>
+                      ) : (
+                        <button
+                          className="button button-small"
+                          onClick={() => void setRight(user, true)}
+                        >
+                          Allow
+                        </button>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
+        </div>
+      </section>
+    </>
+  )
+}

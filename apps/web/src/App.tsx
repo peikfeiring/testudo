@@ -4,8 +4,8 @@ import { Call } from './Call.tsx'
 import { Calls } from './Calls.tsx'
 import { Formation, type Shield } from './Formation.tsx'
 import { Groups, type Conflict, type Group } from './Groups.tsx'
-import { Owner } from './Owner.tsx'
 import { Link, usePath } from './route.tsx'
+import { Settings } from './Settings.tsx'
 
 type User = { id: number; discordUsername: string; canCreateGroups: boolean; isOwner: boolean }
 
@@ -19,12 +19,15 @@ export function App() {
   const pairingStarted = useRef(false)
   const path = usePath()
 
-  useEffect(() => {
-    fetch('/api/me')
-      .then((res) => (res.ok ? res.json() : null))
-      .then(setUser)
-      .catch(() => setUser(null))
-  }, [])
+  const loadUser = useCallback(
+    () =>
+      fetch('/api/me')
+        .then((res) => (res.ok ? res.json() : null))
+        .then(setUser)
+        .catch(() => setUser(null)),
+    [],
+  )
+  useEffect(() => void loadUser(), [loadUser])
 
   useEffect(() => {
     if (!user) return
@@ -90,6 +93,11 @@ export function App() {
         {user && (
           <div className="account">
             <span className="account-name">{user.discordUsername}</span>
+            {user.isOwner && (
+              <Link className="button-quiet button-small" to="/settings">
+                Settings
+              </Link>
+            )}
             <button className="button-quiet button-small" onClick={signOut}>
               Sign out
             </button>
@@ -98,7 +106,9 @@ export function App() {
       </header>
 
       <main>
-        {user && callId ? (
+        {user?.isOwner && path === '/settings' ? (
+          <Settings onChanged={() => void loadUser()} />
+        ) : user && callId ? (
           <Call id={callId} userId={user.id} />
         ) : user && group ? (
           <Calls group={group} />
@@ -145,7 +155,6 @@ export function App() {
                 onChanged={() => void loadGroups()}
               />
             )}
-            {user?.isOwner && <Owner />}
           </>
         )}
       </main>

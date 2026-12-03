@@ -51,7 +51,7 @@ export function Call({ id, userId }: { id: string; userId: number }) {
     return (
       <header className="page-head">
         <Link className="back" to="/">
-          Your groups
+          Dashboard
         </Link>
         <h1 className="headline">No such call.</h1>
         <p className="lede">It is not in any of your groups. Check that you opened the right link.</p>
@@ -68,7 +68,7 @@ export function Call({ id, userId }: { id: string; userId: number }) {
     <>
       <header className="page-head">
         <Link className="back" to={`/groups/${call.groupId}`}>
-          Def calls
+          Dashboard
         </Link>
         <h1 className="headline">{call.village?.name ?? 'Unknown village'}</h1>
         <p className="lede">

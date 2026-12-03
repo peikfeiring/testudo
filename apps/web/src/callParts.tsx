@@ -32,18 +32,16 @@ export function Countdown({ to }: { to: string }) {
 
 const SHIELDS = 10
 
-// A call's progress as a shield wall: each shield is a tenth of what is needed.
-// Verified troops stand solid, hand-entered ones hatched, the rest is still a gap.
-export function Wall({ call }: { call: DefCall }) {
-  const needed = call.upkeepNeeded ?? 0
-  const locked = (sent: number) =>
-    needed > 0 ? Math.min(SHIELDS, Math.floor((sent / needed) * SHIELDS)) : 0
-  const verified = locked(call.upkeepSent.verified)
-  const all = locked(sentTotal(call))
+// Progress as a shield wall: each shield is a tenth of the whole. What is certain
+// stands solid, what is only claimed stands hatched, and the rest is still a gap.
+export function Wall({ solid, hatched = 0, of }: { solid: number; hatched?: number; of: number }) {
+  const locked = (part: number) => (of > 0 ? Math.min(SHIELDS, Math.floor((part / of) * SHIELDS)) : 0)
+  const certain = locked(solid)
+  const all = locked(solid + hatched)
   return (
     <span className="wall" aria-hidden="true">
       {Array.from({ length: SHIELDS }, (_, index) => (
-        <i key={index} data-state={index < verified ? 'verified' : index < all ? 'unverified' : 'gap'} />
+        <i key={index} data-state={index < certain ? 'verified' : index < all ? 'unverified' : 'gap'} />
       ))}
     </span>
   )
@@ -52,7 +50,11 @@ export function Wall({ call }: { call: DefCall }) {
 export function Progress({ call }: { call: DefCall }) {
   return (
     <span className="progress">
-      <Wall call={call} />
+      <Wall
+        solid={call.upkeepSent.verified}
+        hatched={call.upkeepSent.unverified}
+        of={call.upkeepNeeded ?? 0}
+      />
       <span className="progress-text">
         {amount(sentTotal(call))} of {amount(call.upkeepNeeded ?? 0)} sent
         {call.upkeepSent.unverified > 0 && `, ${amount(call.upkeepSent.unverified)} unverified`}

@@ -1,13 +1,16 @@
 import type { ExtensionMessage, WebMessage } from '@testudo/protocol'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Call } from './Call.tsx'
-import { Calls } from './Calls.tsx'
+import { Dashboard } from './Dashboard.tsx'
 import { Formation, type Shield } from './Formation.tsx'
 import { Groups, type Conflict, type Group } from './Groups.tsx'
-import { Link, usePath } from './route.tsx'
+import { NewCall } from './NewCall.tsx'
+import { go, Link, usePath } from './route.tsx'
 import { Settings } from './Settings.tsx'
 
 type User = { id: number; discordUsername: string; canCreateGroups: boolean; isOwner: boolean }
+
+const CHOSEN_GROUP = 'testudo-group'
 
 const sendToExtension = (message: WebMessage) => window.postMessage(message, location.origin)
 
@@ -91,8 +94,20 @@ export function App() {
   const locked = shields.filter((shield) => shield.locked).length
 
   const callId = /^\/calls\/(\d+)$/.exec(path)?.[1]
-  const groupId = /^\/groups\/(\d+)$/.exec(path)?.[1]
-  const group = groups?.find((candidate) => String(candidate.id) === groupId)
+  const groupPath = /^\/groups\/(\d+)(\/call)?$/.exec(path)
+  const withId = (id: string | null | undefined) =>
+    groups?.find((candidate) => String(candidate.id) === id)
+  // The dashboard at / shows the group chosen last time, or the first one.
+  const group = groupPath
+    ? withId(groupPath[1])
+    : path === '/'
+      ? (withId(localStorage.getItem(CHOSEN_GROUP)) ?? groups?.[0])
+      : undefined
+
+  function chooseGroup(id: string) {
+    localStorage.setItem(CHOSEN_GROUP, id)
+    go(`/groups/${id}`)
+  }
 
   return (
     <div className="page">
@@ -100,9 +115,28 @@ export function App() {
         <Link className="wordmark" to="/">
           Testudo
         </Link>
+        {group && (
+          <select
+            className="group-select"
+            aria-label="Group"
+            value={group.id}
+            onChange={(event) => chooseGroup(event.target.value)}
+          >
+            {groups?.map((option) => (
+              <option key={option.id} value={option.id}>
+                {option.name} · {option.gameworld}
+              </option>
+            ))}
+          </select>
+        )}
         {user && (
           <div className="account">
             <span className="account-name">{user.discordUsername}</span>
+            {user.canCreateGroups && (
+              <Link className="button-quiet button-small" to="/groups">
+                Groups
+              </Link>
+            )}
             {user.isOwner && (
               <Link className="button-quiet button-small" to="/settings">
                 Settings
@@ -120,9 +154,26 @@ export function App() {
           <Settings onChanged={() => void loadUser()} />
         ) : user && callId ? (
           <Call id={callId} userId={user.id} />
-        ) : user && group ? (
-          <Calls group={group} />
-        ) : user && groupId && !groups ? null : (
+        ) : user && !groups ? null : user && groups && path === '/groups' ? (
+          <>
+            <header className="page-head">
+              <Link className="back" to="/">
+                Dashboard
+              </Link>
+              <h1 className="headline">Groups</h1>
+            </header>
+            <Groups
+              groups={groups}
+              conflicts={conflicts}
+              canCreate={user.canCreateGroups}
+              onChanged={() => void loadGroups()}
+            />
+          </>
+        ) : group && groupPath?.[2] ? (
+          <NewCall group={group} />
+        ) : group ? (
+          <Dashboard group={group} shields={shields} conflicts={conflicts} />
+        ) : (
           <>
             <Formation shields={shields}>
               {!user ? (

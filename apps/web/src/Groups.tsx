@@ -5,7 +5,7 @@ export type Group = { id: number; name: string; gameworld: string; role: string 
 export type Conflict = { group: string; keptGroup: string }
 type Named = { id: string; name: string }
 
-const ROLE_LABEL: Record<string, string> = {
+export const ROLE_LABEL: Record<string, string> = {
   admin: 'Admin',
   def_leader: 'Def leader',
   member: 'Member',
@@ -40,7 +40,7 @@ export function Groups({
                 <span className="row-meta">{group.gameworld}</span>
                 <span className="tag">{ROLE_LABEL[group.role]}</span>
                 <Link className="link" to={`/groups/${group.id}`}>
-                  Def calls
+                  Dashboard
                 </Link>
               </li>
             ))}

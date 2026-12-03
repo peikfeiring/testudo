@@ -7,7 +7,7 @@ test('a member calls for defense, logs the troops they sent and cancels the call
 }) => {
   const user = await createSignedInUser()
   try {
-    const { worldId } = await user.joinGroup(context)
+    const { worldId, groupId } = await user.joinGroup(context)
     await user.db.query(
       `insert into map_villages (gameworld_id, x, y, name, travian_player_id, player_name, population)
        values ($1, 12, -34, 'Sample Village', 7, 'Sample Player', 50)`,
@@ -16,8 +16,11 @@ test('a member calls for defense, logs the troops they sent and cancels the call
     await user.signIn(context)
 
     await page.goto(WEB_URL)
-    await page.getByRole('link', { name: 'Def calls' }).click()
+    await expect(page.getByRole('heading', { name: 'Sample Group' })).toBeVisible()
+    await expect(page.getByLabel('Group')).toHaveValue(String(groupId))
     await expect(page.getByText('No village is calling for defense right now.')).toBeVisible()
+    await expect(page.getByText('No account is synced yet.')).toBeVisible()
+    await page.getByRole('link', { name: 'Call for defense' }).click()
 
     await page.getByLabel('x coordinate').fill('12')
     await page.getByLabel('y coordinate').fill('-34')
@@ -36,7 +39,7 @@ test('a member calls for defense, logs the troops they sent and cancels the call
     await page.getByRole('button', { name: 'Log sent troops' }).click()
     await expect(page.getByText('400 of 1,000 sent, 400 unverified')).toBeVisible()
 
-    await page.getByRole('link', { name: 'Def calls' }).click()
+    await page.getByRole('link', { name: 'Dashboard' }).click()
     await expect(page.getByRole('link', { name: /Sample Village \(12\|-34\)/ })).toContainText(
       '400 of 1,000 sent',
     )

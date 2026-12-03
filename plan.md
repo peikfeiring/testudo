@@ -170,7 +170,8 @@ Web UI:
 - Onboarding: sign in with Discord, install the extension, see it connect.
 - An owner-only page for granting and removing the right to create groups.
 - Group creation: an admin adds the bot to their Discord server, then picks that server, the gameworld, the def channel and, optionally, a def leader role.
-- A list of drafts and open calls, and a page per call showing who sent what.
+- A dashboard per group as the main page, with a group selector at the top: the drafts and open calls, and the alliance's status (members, synced accounts, how much of the alliance on the map is synced).
+- A page per call showing who sent what.
 - A form to create a call by hand from coordinates, landing time and amount.
 - A way to add a reinforcement by hand, marked as unverified.
 

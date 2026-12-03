@@ -1,0 +1,141 @@
+import type { DefCall, GroupStatus } from '@testudo/protocol'
+import { useEffect, useState } from 'react'
+import { amount, coordinates, Countdown, Progress, Wall } from './callParts.tsx'
+import { Shields, type Shield } from './Formation.tsx'
+import { ROLE_LABEL, type Conflict, type Group } from './Groups.tsx'
+import { Link } from './route.tsx'
+
+const REFRESH_MS = 10_000
+
+const plural = (count: number, one: string, many = `${one}s`) =>
+  `${amount(count)} ${count === 1 ? one : many}`
+
+export function Dashboard({
+  group,
+  shields,
+  conflicts,
+}: {
+  group: Group
+  shields: Shield[]
+  conflicts: Conflict[]
+}) {
+  const [calls, setCalls] = useState<DefCall[] | null>(null)
+  const [status, setStatus] = useState<GroupStatus | null>(null)
+
+  useEffect(() => {
+    setCalls(null)
+    setStatus(null)
+    const load = () => {
+      void fetch(`/api/calls?group=${group.id}`)
+        .then((res) => (res.ok ? res.json() : null))
+        .then((body) => body && setCalls(body.calls))
+      void fetch(`/api/groups/${group.id}/status`)
+        .then((res) => (res.ok ? res.json() : null))
+        .then((body) => body && setStatus(body))
+    }
+    load()
+    const timer = setInterval(load, REFRESH_MS)
+    return () => clearInterval(timer)
+  }, [group.id])
+
+  const alliance = status?.alliance
+
+  return (
+    <>
+      <header className="dash-head">
+        <div>
+          <p className="eyebrow">
+            {group.gameworld} · {ROLE_LABEL[group.role]}
+          </p>
+          <h1 className="headline">{group.name}</h1>
+        </div>
+        <Shields shields={shields} compact />
+      </header>
+      {conflicts.map((conflict) => (
+        <p key={conflict.group} className="notice">
+          You were not added to {conflict.group}, because you are already in {conflict.keptGroup}{' '}
+          on the same gameworld.
+        </p>
+      ))}
+
+      <section className="section">
+        <div className="section-head">
+          <h2 className="section-title">Active def calls</h2>
+          <Link className="button button-small" to={`/groups/${group.id}/call`}>
+            Call for defense
+          </Link>
+        </div>
+        <div className="card">
+          {calls?.length === 0 ? (
+            <p className="empty">No village is calling for defense right now.</p>
+          ) : (
+            <ul className="rows">
+              {calls?.map((call) => (
+                <li key={call.id}>
+                  <Link className="row call-row" to={`/calls/${call.id}`}>
+                    <span className="row-name">
+                      {call.village?.name ?? 'Unknown village'} {coordinates(call)}
+                    </span>
+                    <span className="row-meta">
+                      lands in <Countdown to={call.landingAt} />
+                    </span>
+                    <Progress call={call} />
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </section>
+
+      <section className="section">
+        <h2 className="section-title">Alliance status</h2>
+        {status && (
+          <div className="card">
+            <dl className="figures">
+              <div>
+                <dt>Members in Testudo</dt>
+                <dd>{amount(status.members)}</dd>
+              </div>
+              <div>
+                <dt>Accounts synced</dt>
+                <dd>{amount(status.accounts.length)}</dd>
+              </div>
+              <div>
+                <dt>Villages synced</dt>
+                <dd>{amount(status.accounts.reduce((sum, account) => sum + account.villages, 0))}</dd>
+              </div>
+            </dl>
+            {alliance && (
+              <p className="coverage">
+                <Wall solid={alliance.syncedPlayers} of={alliance.players} />
+                <span>
+                  {alliance.syncedPlayers} of {plural(alliance.players, 'player')} in {alliance.tag}{' '}
+                  synced. On the map the alliance has {plural(alliance.villages, 'village')} and a
+                  population of {amount(alliance.population)}.
+                </span>
+              </p>
+            )}
+            {status.accounts.length === 0 ? (
+              <p className="empty card-results">
+                No account is synced yet. One appears when a member opens the game with the
+                extension connected.
+              </p>
+            ) : (
+              <ul className="rows card-results">
+                {status.accounts.map((account) => (
+                  <li key={account.name} className="row">
+                    <span className="row-name">{account.name}</span>
+                    <span className="row-meta">
+                      {plural(account.villages, 'village')}, population {amount(account.population)}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
+      </section>
+    </>
+  )
+}

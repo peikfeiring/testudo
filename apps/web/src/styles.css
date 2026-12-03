@@ -51,6 +51,7 @@ body {
 
 .masthead {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
@@ -221,6 +222,125 @@ body {
 
 .back:hover {
   color: var(--ink);
+}
+
+/* Dashboard */
+
+.group-select {
+  flex: 0 1 22rem;
+  min-width: 0;
+  padding: 0.5rem 2.25rem 0.5rem 0.875rem;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  appearance: none;
+  background: var(--surface)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5 6 6.5 11 1.5' fill='none' stroke='%2314211b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
+    no-repeat right 0.875rem center / 0.75rem;
+  color: var(--ink);
+  font: inherit;
+  font-weight: 650;
+  text-overflow: ellipsis;
+}
+
+.dash-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1.5rem 2rem;
+  padding-block: clamp(1.5rem, 5vw, 3rem) 0;
+}
+
+.eyebrow {
+  margin: 0 0 0.75rem;
+  color: var(--muted);
+  font-stretch: 75%;
+  font-weight: 700;
+  font-size: 0.8125rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.shields[data-compact='true'] {
+  gap: 0.25rem;
+}
+
+.shields[data-compact='true'] .shield {
+  width: 5.25rem;
+}
+
+.shields[data-compact='true'] .shield svg {
+  width: 30px;
+  height: 44px;
+  margin-inline: auto;
+  transform: translateY(5px) rotate(-4deg);
+}
+
+.shields[data-compact='true'] .shield:nth-child(even) svg {
+  transform: translateY(6px) rotate(5deg);
+}
+
+.shields[data-compact='true'] .shield[data-locked='true'] svg {
+  transform: none;
+}
+
+.shields[data-compact='true'] .shield-caption {
+  margin-top: 0.625rem;
+}
+
+.shields[data-compact='true'] .shield-name {
+  font-size: 0.6875rem;
+}
+
+.shields[data-compact='true'] .shield-state {
+  font-size: 0.8125rem;
+}
+
+.section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 0.75rem;
+}
+
+.section-head .section-title {
+  margin: 0;
+}
+
+.figures {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem 3rem;
+  margin: 0;
+  padding: 1.25rem 1.5rem;
+}
+
+.figures dt {
+  color: var(--muted);
+  font-stretch: 75%;
+  font-weight: 700;
+  font-size: 0.75rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.figures dd {
+  margin: 0;
+  font-stretch: 75%;
+  font-weight: 750;
+  font-size: 2rem;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+}
+
+.coverage {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.875rem;
+  margin: 0;
+  padding: 0 1.5rem 1.25rem;
 }
 
 /* Sections and cards */
@@ -590,6 +710,11 @@ body {
 
   .account-name {
     display: none;
+  }
+
+  .group-select {
+    order: 1;
+    flex-basis: 100%;
   }
 }
 

@@ -87,8 +87,6 @@ export const groups = pgTable(
     name: text().notNull(),
     discordGuildId: text().notNull(),
     defChannelId: text().notNull(),
-    // null: every member of the group is a def leader.
-    defLeaderRoleId: text(),
     // The Travian alliance the group plays as, chosen by an admin. Its size on the
     // map is what "how much of the alliance uses Testudo" is measured against.
     travianAllianceId: integer(),
@@ -116,7 +114,8 @@ export const memberships = pgTable(
     userId: ref()
       .notNull()
       .references(() => users.id),
-    // What Discord gives them, brought up to date by every sync.
+    // What Discord gives them, brought up to date by every sync: admin to whoever can
+    // manage the group's Discord server, member to everyone else.
     role: membershipRole().notNull(),
     // What an admin of the group added by hand. The higher of the two counts, so
     // read a member's role with roleOf and not from either column.

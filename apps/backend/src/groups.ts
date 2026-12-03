@@ -254,7 +254,6 @@ export const groupRoutes = new Hono<{ Variables: { user: SessionUser } }>()
     const name = text('name')
     const guildId = text('guildId')
     const defChannelId = text('defChannelId')
-    const defLeaderRoleId = text('defLeaderRoleId') || null
     const host = text('gameworld')
     const gameworld = URL.canParse(host)
       ? gameworldFromUrl(host)
@@ -268,11 +267,8 @@ export const groupRoutes = new Hono<{ Variables: { user: SessionUser } }>()
       )
     }
     if (!(await canManage(guildId, user))) return c.json({ error: NOT_MANAGER }, 403)
-    const options = guildOptions(guildId)
-    const roleIsKnown =
-      defLeaderRoleId === null || options?.roles.some((role) => role.id === defLeaderRoleId)
-    if (!options?.channels.some((channel) => channel.id === defChannelId) || !roleIsKnown) {
-      return c.json({ error: 'Pick a channel and a role from that Discord server.' }, 400)
+    if (!guildOptions(guildId)?.channels.some((channel) => channel.id === defChannelId)) {
+      return c.json({ error: 'Pick a channel from that Discord server.' }, 400)
     }
 
     const [world] = await db
@@ -294,7 +290,6 @@ export const groupRoutes = new Hono<{ Variables: { user: SessionUser } }>()
         name,
         discordGuildId: guildId,
         defChannelId,
-        defLeaderRoleId,
       })
       .returning({ id: groups.id })
 

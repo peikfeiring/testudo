@@ -11,7 +11,7 @@ export const roleOf = sql<
 >`greatest(${memberships.role}, ${memberships.givenRole})`
 
 // Brings a user's memberships in line with Discord: a member of a group's Discord
-// server is a member of the group, with a role taken from their Discord roles.
+// server is a member of the group, and an admin of it if they can manage that server.
 // Returns the groups the user could not join because they already belong to
 // another group on the same gameworld.
 export async function syncMemberships(user: { id: number; discordUserId: string }) {
@@ -45,11 +45,7 @@ export async function syncMemberships(user: { id: number; discordUserId: string 
       groupId: group.id,
       gameworldId: group.gameworldId,
       userId: user.id,
-      role: member.canManage
-        ? 'admin'
-        : group.defLeaderRoleId === null || member.roleIds.includes(group.defLeaderRoleId)
-          ? 'def_leader'
-          : 'member',
+      role: member.canManage ? 'admin' : 'member',
     })
   }
 

@@ -63,7 +63,7 @@ Every record belongs to a group, and a group belongs to one gameworld. That sing
 | Map village | Coordinates, name, owner, alliance, population | Imported from the gameworld's public map export. Verify the export's address and format in phase 0 |
 | User | Discord identity | No passwords stored |
 | Group | An alliance on one gameworld, its Discord server and channel settings | The tenant boundary |
-| Membership | User in a group, with a role: member, def leader or admin | Roles map from Discord roles, and an admin can add a higher one by hand |
+| Membership | User in a group, with a role: member, def leader or admin | Admin comes from Manage Server in Discord, or is given by hand like def leader |
 | Account | A Travian player on a gameworld | Several users can share one account, for duals and sitters |
 | Village | A village owned by a synced account | Links to its map village |
 | Capture | Page type, time, parser version, parsed payload | Audit trail and a way to reprocess after parser fixes |
@@ -77,9 +77,9 @@ Attribute every capture to the account shown on the page, not to the logged-in u
 
 Groups and membership follow these rules:
 
-- One Discord server can hold several groups, one per gameworld. Each has its own def channel and def leader role.
-- A user who is in a group's Discord server is a member of that group. Their role comes from Discord: Manage Server gives admin, the group's def leader role gives def leader, anyone else is a member. A group without a def leader role treats every member as a def leader.
-- A group's admin can add the def leader or admin role to somebody by hand, on the group's settings page. The higher of that and the Discord role counts, so a role added by hand never takes away what Discord gives. Nobody changes their own.
+- One Discord server can hold several groups, one per gameworld. Each has its own def channel.
+- A user who is in a group's Discord server is a member of that group. Manage Server on that Discord server makes them an admin of the group; anyone else joins as a plain member.
+- A group has no def leaders until an admin makes somebody one. A group's admin adds the def leader or admin role to somebody by hand, on the group's settings page, after the group is created. The higher of that and the role from Discord counts, so a role added by hand never takes away what Discord gives. Nobody changes their own.
 - Anyone can sign in. Creating a group needs a right that the owner of the installation grants to a user, plus Manage Server on the Discord server. Taking the right away leaves existing groups working.
 - The bot does nothing in a Discord server that has no group.
 - A group's admin links it to its Travian alliance, picked from the alliances on the gameworld's map. The alliance's player count on the map is what "how much of the alliance is in Testudo" is measured against.
@@ -171,7 +171,7 @@ Web UI:
 
 - Onboarding: sign in with Discord, install the extension, see it connect.
 - An owner-only page for granting and removing the right to create groups.
-- Group creation: an admin adds the bot to their Discord server, then picks that server, the gameworld, the def channel and, optionally, a def leader role.
+- Group creation: an admin adds the bot to their Discord server, then picks that server, the gameworld, and the def channel. Roles are given afterwards, on the group's settings page.
 - A dashboard per group as the main page, with a group selector at the top: the drafts and open calls, and the alliance's status (members, synced accounts, how much of the alliance on the map is synced). Only def leaders and admins get the status, and only while a player of the alliance is still missing.
 - A settings page per group for its admins: the group's alliance, who has which role, and adding one by hand.
 - On the dashboard, a member's own readiness as shields: the extension connected, and everything it reads for their accounts less than 24 hours old. Each new kind of capture adds a shield.
@@ -241,7 +241,7 @@ These phases are outlines. Write each one out to the level of phase 1 before sta
 
 | Phase | Goal | Main pieces | Done when |
 | --- | --- | --- | --- |
-| 3. Alliance view | Leaders see the alliance at a glance | Troop and village overview with filters, permissions from Discord roles, export to CSV | A def leader answers "how much defense do we have near these coordinates" in under 30 seconds |
+| 3. Alliance view | Leaders see the alliance at a glance | Troop and village overview with filters, permissions from the group's roles, export to CSV | A def leader answers "how much defense do we have near these coordinates" in under 30 seconds |
 | 4. Offense | Plan and run attack operations | Target and wave planner, send-time calculation, personal reminders by Discord DM | An operation with 10 attackers runs with no spreadsheet |
 | 5. Open up | Other alliances can use the tool | Self-service group creation, translations, public store listings, privacy policy, a plan for hosting costs | A second alliance sets up with no help from the owner |
 
@@ -276,7 +276,7 @@ Settled with the owner on 2026-12-03, except where marked pending.
 | Travian objects to the extension | Read-only design, automated network test, written answer from Customer Services before rollout, manual entry as a fallback |
 | Members play on phones without the extension | Hand-entered reinforcements and hand-created calls work from the web UI and Discord |
 | Fake attacks flood the def channel | Drafts are never posted without a person confirming |
-| Members distrust sharing troop data | Clear "who can see this" on every screen, roles tied to Discord roles, short data retention |
+| Members distrust sharing troop data | Clear "who can see this" on every screen, roles given by the group's admins, short data retention |
 | A spy joins the group | Admins can remove a member and revoke their extension connection at once. An audit log records who viewed overviews |
 | Scope grows before defense works | Each phase has an out of scope list. Phase 2 does not start until real calls have run on phase 1 |
 

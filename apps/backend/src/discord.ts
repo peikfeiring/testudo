@@ -27,10 +27,7 @@ export async function guildMember(guildId: string, discordUserId: string) {
   if (!guild) return null
   try {
     const member = await guild.members.fetch({ user: discordUserId, force: true })
-    return {
-      roleIds: [...member.roles.cache.keys()],
-      canManage: member.permissions.has(PermissionFlagsBits.ManageGuild),
-    }
+    return { canManage: member.permissions.has(PermissionFlagsBits.ManageGuild) }
   } catch (error) {
     if (error instanceof DiscordAPIError && error.code === RESTJSONErrorCodes.UnknownMember) {
       return null
@@ -46,9 +43,6 @@ export function guildOptions(guildId: string) {
     channels: guild.channels.cache
       .filter((channel) => channel.type === ChannelType.GuildText)
       .map((channel) => ({ id: channel.id, name: channel.name })),
-    roles: guild.roles.cache
-      .filter((role) => role.id !== guild.id && !role.managed)
-      .map((role) => ({ id: role.id, name: role.name })),
   }
 }
 

@@ -100,9 +100,9 @@ export function GroupSettings({ group, userId }: { group: Group; userId: number 
         <section className="section">
           <h2 className="section-title">Roles</h2>
           <p className="section-hint">
-            Everyone gets a role from the group's Discord server. A role you add here counts when
-            it is the higher one, and never takes away what Discord gives. People are listed once
-            they have signed in or answered a call.
+            Whoever can manage the group's Discord server is an admin, and everyone else joins as
+            a member. Add the def leader or admin role here. People are listed once they have
+            signed in or answered a call.
           </p>
           <div className="card">
             <ul className="rows">

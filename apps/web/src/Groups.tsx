@@ -76,7 +76,7 @@ function CreateGroup({ onDone }: { onDone: (createdGroupId?: number) => void }) 
   const [guilds, setGuilds] = useState<Named[] | null>(null)
   const [inviteUrl, setInviteUrl] = useState('')
   const [guildId, setGuildId] = useState('')
-  const [options, setOptions] = useState<{ channels: Named[]; roles: Named[] } | null>(null)
+  const [options, setOptions] = useState<{ channels: Named[] } | null>(null)
   const [error, setError] = useState('')
 
   async function loadGuilds() {
@@ -163,30 +163,16 @@ function CreateGroup({ onDone }: { onDone: (createdGroupId?: number) => void }) 
           <input name="name" required />
         </label>
         {options && (
-          <>
-            <label className="field">
-              <span className="field-label">Channel for def calls</span>
-              <select name="defChannelId" required>
-                {options.channels.map((channel) => (
-                  <option key={channel.id} value={channel.id}>
-                    #{channel.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="field">
-              <span className="field-label">Def leaders</span>
-              <select name="defLeaderRoleId">
-                <option value="">Everyone in the group</option>
-                {options.roles.map((role) => (
-                  <option key={role.id} value={role.id}>
-                    {role.name}
-                  </option>
-                ))}
-              </select>
-              <span className="field-hint">Def leaders can confirm and cancel anyone's def call.</span>
-            </label>
-          </>
+          <label className="field">
+            <span className="field-label">Channel for def calls</span>
+            <select name="defChannelId" required>
+              {options.channels.map((channel) => (
+                <option key={channel.id} value={channel.id}>
+                  #{channel.name}
+                </option>
+              ))}
+            </select>
+          </label>
         )}
         {error && (
           <p className="error" role="alert">

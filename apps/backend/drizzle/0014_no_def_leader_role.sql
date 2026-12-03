@@ -1,0 +1,1 @@
+ALTER TABLE "groups" DROP COLUMN "def_leader_role_id";

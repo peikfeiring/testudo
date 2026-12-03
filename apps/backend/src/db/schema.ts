@@ -55,6 +55,15 @@ export const users = pgTable('users', {
   createdAt: instant().notNull().defaultNow(),
 })
 
+export const sessions = pgTable('sessions', {
+  // SHA-256 of the cookie value, so a leaked table cannot be replayed as cookies.
+  id: text().primaryKey(),
+  userId: ref()
+    .notNull()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  expiresAt: instant().notNull(),
+})
+
 export const groups = pgTable(
   'groups',
   {

@@ -1,5 +1,6 @@
 import type { ExtensionMessage, WebMessage } from '@testudo/protocol'
 import { useEffect, useRef, useState } from 'react'
+import { Groups } from './Groups.tsx'
 
 type User = { id: number; discordUsername: string }
 
@@ -48,6 +49,7 @@ export function App() {
             Signed in as {user.discordUsername} <button onClick={signOut}>Sign out</button>
           </p>
           <p>Extension: {extensionConnected ? 'connected' : 'not connected'}</p>
+          <Groups />
         </>
       )}
     </main>

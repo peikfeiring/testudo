@@ -93,7 +93,7 @@ test('the extension sends no request to a Travian host', async () => {
   }
 })
 
-test('opening a game page syncs the account and its villages to the member\'s group', async () => {
+test('opening a game page syncs the account to the member\'s group, and the dashboard says how fresh it is', async () => {
   const user = await createSignedInUser()
   const context = await launchWithExtension(testudoExtension, proxyUrl)
   try {
@@ -124,6 +124,21 @@ test('opening a game page syncs the account and its villages to the member\'s gr
       [groupId],
     )
     expect(stored.rows).toEqual([{ name: 'Sample Village', x: 0, y: 0 }])
+
+    await page.goto(WEB_URL)
+    await expect(page.getByText('You are all set')).toBeVisible()
+    await expect(page.getByText('Villages: read under a minute ago')).toBeVisible()
+
+    await user.db.query(
+      "update accounts set villages_captured_at = now() - interval '25 hours' where group_id = $1",
+      [groupId],
+    )
+    await page.reload()
+    await expect(page.getByText('1 of 2 in place')).toBeVisible()
+    await expect(page.getByText('Villages: 25 h old')).toBeVisible()
+    await expect(
+      page.getByText('The village list of Sample Player was last read 25 h ago.'),
+    ).toBeVisible()
     expect(travianRequests).toEqual([`http://${host}/dorf1.php`])
   } finally {
     await context.close()

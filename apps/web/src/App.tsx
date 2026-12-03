@@ -178,7 +178,11 @@ export function App() {
         ) : group && groupPath?.[2] ? (
           <NewCall group={group} />
         ) : group ? (
-          <Dashboard group={group} shields={shields} conflicts={conflicts} />
+          <Dashboard
+            group={group}
+            extensionConnected={extensionConnected}
+            conflicts={conflicts}
+          />
         ) : (
           <>
             <Formation shields={shields}>

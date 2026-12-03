@@ -1,8 +1,9 @@
 import type { DefCall, GroupStatus } from '@testudo/protocol'
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { amount, coordinates, Countdown, Progress, Wall } from './callParts.tsx'
-import { Shields, type Shield } from './Formation.tsx'
+import { Shields } from './Formation.tsx'
 import { ROLE_LABEL, type Conflict, type Group } from './Groups.tsx'
+import { readiness } from './readiness.ts'
 import { Link } from './route.tsx'
 
 const REFRESH_MS = 10_000
@@ -12,11 +13,11 @@ const plural = (count: number, one: string, many = `${one}s`) =>
 
 export function Dashboard({
   group,
-  shields,
+  extensionConnected,
   conflicts,
 }: {
   group: Group
-  shields: Shield[]
+  extensionConnected: boolean
   conflicts: Conflict[]
 }) {
   const [calls, setCalls] = useState<DefCall[] | null>(null)
@@ -59,6 +60,8 @@ export function Dashboard({
     setChoosing(false)
   }
 
+  const checks = status ? readiness(extensionConnected, status.mine, Date.now()) : []
+  const inPlace = checks.filter((check) => check.locked).length
   const alliance = status?.alliance
   const alliances = status?.alliances
 
@@ -71,8 +74,25 @@ export function Dashboard({
           </p>
           <h1 className="headline">{group.name}</h1>
         </div>
-        <Shields shields={shields} compact />
+        {status && (
+          <div className="readiness">
+            <p className="eyebrow">
+              {inPlace === checks.length
+                ? 'You are all set'
+                : `${inPlace} of ${checks.length} in place`}
+            </p>
+            <Shields shields={checks} compact />
+          </div>
+        )}
       </header>
+      {checks.map(
+        (check) =>
+          check.advice && (
+            <p key={check.name} className="notice">
+              {check.advice}
+            </p>
+          ),
+      )}
       {conflicts.map((conflict) => (
         <p key={conflict.group} className="notice">
           You were not added to {conflict.group}, because you are already in {conflict.keptGroup}{' '}

@@ -261,12 +261,16 @@ body {
   text-transform: uppercase;
 }
 
+.readiness .eyebrow {
+  margin-bottom: 0.875rem;
+}
+
 .shields[data-compact='true'] {
   gap: 0.25rem;
 }
 
 .shields[data-compact='true'] .shield {
-  width: 5.25rem;
+  width: 6.5rem;
 }
 
 .shields[data-compact='true'] .shield svg {

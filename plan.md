@@ -172,6 +172,7 @@ Web UI:
 - An owner-only page for granting and removing the right to create groups.
 - Group creation: an admin adds the bot to their Discord server, then picks that server, the gameworld, the def channel and, optionally, a def leader role.
 - A dashboard per group as the main page, with a group selector at the top: the drafts and open calls, and the alliance's status (members, synced accounts, how much of the alliance on the map is synced).
+- On the dashboard, a member's own readiness as shields: the extension connected, and everything it reads for their accounts less than 24 hours old. Each new kind of capture adds a shield.
 - A page per call showing who sent what.
 - A form to create a call by hand from coordinates, landing time and amount.
 - A way to add a reinforcement by hand, marked as unverified.

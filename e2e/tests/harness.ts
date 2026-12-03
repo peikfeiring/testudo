@@ -31,7 +31,8 @@ export async function createSignedInUser() {
   const username = 'testudo-e2e'
   const sessionToken = randomBytes(32).toString('base64url')
   const { rows } = await db.query(
-    'insert into users (discord_user_id, discord_username) values ($1, $2) returning id',
+    // Marked as just synced, so the backend does not ask Discord about a made-up user.
+    'insert into users (discord_user_id, discord_username, memberships_synced_at) values ($1, $2, now()) returning id',
     [`e2e-${randomUUID()}`, username],
   )
   await db.query(
@@ -39,7 +40,9 @@ export async function createSignedInUser() {
     [createHash('sha256').update(sessionToken).digest('hex'), rows[0].id],
   )
   return {
+    id: rows[0].id as number,
     username,
+    db,
     signIn: (context: BrowserContext) =>
       context.addCookies([{ name: 'session', value: sessionToken, domain: 'localhost', path: '/' }]),
     async remove() {

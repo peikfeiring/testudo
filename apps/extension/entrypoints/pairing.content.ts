@@ -1,5 +1,6 @@
 import type { ExtensionMessage, WebMessage } from '@testudo/protocol'
 import { webUrl } from '../utils/config.ts'
+import type { Stored } from '../utils/storage.ts'
 
 export default defineContentScript({
   matches: [`${webUrl}/*`],
@@ -21,7 +22,7 @@ async function announce() {
 }
 
 async function isPaired() {
-  const { token } = await browser.storage.local.get<{ token?: string }>('token')
+  const { token } = await browser.storage.local.get<Stored>('token')
   if (!token) return false
   const res = await fetch('/api/extension/status', {
     headers: { authorization: `Bearer ${token}` },

@@ -86,6 +86,23 @@ test('keeps the five pairings a member made last, and drops the ones before', as
   for (const token of tokens.slice(1)) expect((await status(token)).status).toBe(200)
 })
 
+test('a member disconnects every paired extension at once, and nobody else\'s', async () => {
+  const unpair = (cookie?: string) =>
+    app.request('/api/extension/unpair', { method: 'POST', headers: cookie ? { cookie } : {} })
+  const session = await signIn(discordUser)
+  const pair = () => app.request('/api/extension/pair', { method: 'POST', headers: { cookie: session } })
+  const first = ((await (await pair()).json()) as { token: string }).token
+  const second = ((await (await pair()).json()) as { token: string }).token
+
+  expect((await unpair()).status).toBe(401)
+  expect((await unpair(await signIn(loner))).status).toBe(204)
+  expect((await status(first)).status).toBe(200)
+
+  expect((await unpair(session)).status).toBe(204)
+  expect((await status(first)).status).toBe(401)
+  expect((await status(second)).status).toBe(401)
+})
+
 test('rejects an unknown or missing token', async () => {
   expect((await status('not-a-token')).status).toBe(401)
   expect((await app.request('/api/extension/status')).status).toBe(401)

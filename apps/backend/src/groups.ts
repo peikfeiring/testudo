@@ -1,6 +1,6 @@
 import { gameworldFromUrl } from '@testudo/parsers'
 import type { GroupStatus } from '@testudo/protocol'
-import { and, count, countDistinct, eq, inArray, sum } from 'drizzle-orm'
+import { and, count, countDistinct, eq, gt, inArray, max, sum } from 'drizzle-orm'
 import { Hono } from 'hono'
 import { sessionUser } from './auth.ts'
 import { db } from './db/client.ts'
@@ -13,6 +13,40 @@ type SessionUser = NonNullable<Awaited<ReturnType<typeof sessionUser>>>
 
 const canManage = async (guildId: string, user: SessionUser) =>
   (await guildMember(guildId, user.discordUserId))?.canManage ?? false
+
+const NOT_IN_GROUP = 'You are not in that group.'
+
+// The group, if the user is a member of it, with their role in it.
+async function groupOf(userId: number, groupId: number) {
+  if (!Number.isInteger(groupId)) return undefined
+  const [group] = await db
+    .select({
+      id: groups.id,
+      gameworldId: groups.gameworldId,
+      allianceId: groups.travianAllianceId,
+      role: memberships.role,
+    })
+    .from(groups)
+    .innerJoin(memberships, eq(memberships.groupId, groups.id))
+    .where(and(eq(groups.id, groupId), eq(memberships.userId, userId)))
+  return group
+}
+
+// The map export gives players outside every alliance the alliance id 0.
+const alliancesOn = async (gameworldId: number) =>
+  (
+    await db
+      .select({
+        id: mapVillages.travianAllianceId,
+        tag: max(mapVillages.allianceTag),
+        players: countDistinct(mapVillages.travianPlayerId),
+      })
+      .from(mapVillages)
+      .where(and(eq(mapVillages.gameworldId, gameworldId), gt(mapVillages.travianAllianceId, 0)))
+      .groupBy(mapVillages.travianAllianceId)
+  )
+    .map((alliance) => ({ ...alliance, id: alliance.id!, tag: alliance.tag ?? '' }))
+    .sort((a, b) => a.tag.localeCompare(b.tag))
 
 const NO_RIGHT = 'You do not have the right to create groups. Ask the owner of this Testudo.'
 const NOT_MANAGER = 'You need the Manage Server permission on that Discord server.'
@@ -42,21 +76,14 @@ export const groupRoutes = new Hono<{ Variables: { user: SessionUser } }>()
     return c.json({ groups: mine, conflicts })
   })
   .get('/groups/:groupId/status', async (c) => {
-    const groupId = Number(c.req.param('groupId'))
-    const [group] = Number.isInteger(groupId)
-      ? await db
-          .select({ gameworldId: groups.gameworldId })
-          .from(groups)
-          .innerJoin(memberships, eq(memberships.groupId, groups.id))
-          .where(and(eq(groups.id, groupId), eq(memberships.userId, c.get('user').id)))
-      : []
-    if (!group) return c.json({ error: 'You are not in that group.' }, 403)
+    const group = await groupOf(c.get('user').id, Number(c.req.param('groupId')))
+    if (!group) return c.json({ error: NOT_IN_GROUP }, 403)
     const onGameworld = eq(mapVillages.gameworldId, group.gameworldId)
 
     const [members] = await db
       .select({ total: count() })
       .from(memberships)
-      .where(eq(memberships.groupId, groupId))
+      .where(eq(memberships.groupId, group.id))
     const synced = await db
       .select({
         name: accounts.name,
@@ -65,7 +92,7 @@ export const groupRoutes = new Hono<{ Variables: { user: SessionUser } }>()
       })
       .from(accounts)
       .leftJoin(villages, eq(villages.accountId, accounts.id))
-      .where(eq(accounts.groupId, groupId))
+      .where(eq(accounts.groupId, group.id))
       .groupBy(accounts.id)
       .orderBy(accounts.name)
     const playerIds = synced.map((account) => account.travianPlayerId)
@@ -74,39 +101,23 @@ export const groupRoutes = new Hono<{ Variables: { user: SessionUser } }>()
           .select({
             travianPlayerId: mapVillages.travianPlayerId,
             allianceId: mapVillages.travianAllianceId,
-            tag: mapVillages.allianceTag,
             population: sum(mapVillages.population).mapWith(Number),
           })
           .from(mapVillages)
           .where(and(onGameworld, inArray(mapVillages.travianPlayerId, playerIds)))
-          .groupBy(
-            mapVillages.travianPlayerId,
-            mapVillages.travianAllianceId,
-            mapVillages.allianceTag,
-          )
+          .groupBy(mapVillages.travianPlayerId, mapVillages.travianAllianceId)
       : []
 
-    // The map export gives players outside every alliance the alliance id 0.
-    const syncedPerAlliance = new Map<number, { tag: string; syncedPlayers: number }>()
-    for (const player of onMap) {
-      if (!player.allianceId) continue
-      const alliance = syncedPerAlliance.get(player.allianceId) ?? {
-        tag: player.tag ?? '',
-        syncedPlayers: 0,
-      }
-      alliance.syncedPlayers += 1
-      syncedPerAlliance.set(player.allianceId, alliance)
-    }
-    const [largest] = [...syncedPerAlliance].sort((a, b) => b[1].syncedPlayers - a[1].syncedPlayers)
-    const [totals] = largest
+    const [alliance] = group.allianceId
       ? await db
           .select({
+            tag: max(mapVillages.allianceTag),
             players: countDistinct(mapVillages.travianPlayerId),
             villages: count(),
             population: sum(mapVillages.population).mapWith(Number),
           })
           .from(mapVillages)
-          .where(and(onGameworld, eq(mapVillages.travianAllianceId, largest[0])))
+          .where(and(onGameworld, eq(mapVillages.travianAllianceId, group.allianceId)))
       : []
 
     return c.json<GroupStatus>({
@@ -117,8 +128,34 @@ export const groupRoutes = new Hono<{ Variables: { user: SessionUser } }>()
         population:
           onMap.find((player) => player.travianPlayerId === account.travianPlayerId)?.population ?? 0,
       })),
-      alliance: largest && totals ? { ...largest[1], ...totals } : null,
+      alliance: alliance?.players
+        ? {
+            ...alliance,
+            id: group.allianceId!,
+            tag: alliance.tag ?? '',
+            syncedPlayers: onMap.filter((player) => player.allianceId === group.allianceId).length,
+          }
+        : null,
+      alliances: group.role === 'admin' ? await alliancesOn(group.gameworldId) : undefined,
     })
+  })
+  .put('/groups/:groupId/alliance', async (c) => {
+    const group = await groupOf(c.get('user').id, Number(c.req.param('groupId')))
+    if (!group) return c.json({ error: NOT_IN_GROUP }, 403)
+    if (group.role !== 'admin') {
+      return c.json({ error: 'Only an admin of the group can choose its alliance.' }, 403)
+    }
+    const body = (await c.req.json().catch(() => null)) as { allianceId?: unknown } | null
+    const allianceId = body?.allianceId
+    const known =
+      allianceId === null ||
+      (await alliancesOn(group.gameworldId)).some((alliance) => alliance.id === allianceId)
+    if (!known) return c.json({ error: 'That alliance is not on the map of this gameworld.' }, 400)
+    await db
+      .update(groups)
+      .set({ travianAllianceId: allianceId as number | null })
+      .where(eq(groups.id, group.id))
+    return c.body(null, 204)
   })
   .get('/discord/guilds', async (c) => {
     const user = c.get('user')

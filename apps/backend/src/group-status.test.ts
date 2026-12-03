@@ -1,5 +1,5 @@
 import type { GroupStatus } from '@testudo/protocol'
-import { eq } from 'drizzle-orm'
+import { and, eq } from 'drizzle-orm'
 import { afterAll, beforeAll, expect, test, vi } from 'vitest'
 import { app } from './app.ts'
 import { db } from './db/client.ts'
@@ -10,6 +10,7 @@ vi.mock('./discord.ts', () => ({ guildMember: async () => null }))
 
 const run = crypto.randomUUID().slice(0, 8)
 const host = `t${run}.x1.europe.travian.com`
+// The member is an admin of the group, the other one a plain member.
 const member = { id: `member-${run}`, username: 'member' }
 const other = { id: `other-${run}`, username: 'other' }
 const outsider = { id: `outsider-${run}`, username: 'outsider' }
@@ -19,7 +20,13 @@ let groupId: number
 
 const status = (user: { id: string }, id = groupId) =>
   app.request(`/api/groups/${id}/status`, { headers: { cookie: sessions[user.id]! } })
-const read = async () => (await (await status(member)).json()) as GroupStatus
+const read = async (user = member) => (await (await status(user)).json()) as GroupStatus
+const choose = (user: { id: string }, allianceId: unknown) =>
+  app.request(`/api/groups/${groupId}/alliance`, {
+    method: 'PUT',
+    headers: { cookie: sessions[user.id]!, 'content-type': 'application/json' },
+    body: JSON.stringify({ allianceId }),
+  })
 
 const onMap = (x: number, playerId: number, playerName: string, allianceId: number, tag: string, population: number) =>
   db.insert(mapVillages).values({
@@ -53,7 +60,8 @@ beforeAll(async () => {
   groupId = group!.id
   for (const user of [member, other]) {
     const [row] = await db.select().from(users).where(eq(users.discordUserId, user.id))
-    await db.insert(memberships).values({ groupId, gameworldId: worldId, userId: row!.id, role: 'member' })
+    const role = user === member ? 'admin' : 'member'
+    await db.insert(memberships).values({ groupId, gameworldId: worldId, userId: row!.id, role })
   }
 })
 
@@ -66,7 +74,7 @@ afterAll(async () => {
 })
 
 test('a group with nothing synced reports its members and no alliance', async () => {
-  expect(await read()).toEqual({ members: 2, accounts: [], alliance: null })
+  expect(await read()).toEqual({ members: 2, accounts: [], alliance: null, alliances: [] })
 })
 
 test('only members of the group see its status', async () => {
@@ -89,15 +97,52 @@ test('synced accounts come with their villages and their population on the map',
   await sync(105, 'Edda', 1)
   await sync(999, 'Not on the map yet', 1)
 
-  expect(await read()).toEqual({
-    members: 2,
-    accounts: [
-      { name: 'Aldric', villages: 2, population: 500 },
-      { name: 'Bera', villages: 1, population: 150 },
-      { name: 'Dagny', villages: 0, population: 400 },
-      { name: 'Edda', villages: 1, population: 80 },
-      { name: 'Not on the map yet', villages: 1, population: 0 },
-    ],
-    alliance: { tag: 'WALL', players: 3, villages: 4, population: 700, syncedPlayers: 2 },
-  })
+  const seen = await read()
+  expect(seen.accounts).toEqual([
+    { name: 'Aldric', villages: 2, population: 500 },
+    { name: 'Bera', villages: 1, population: 150 },
+    { name: 'Dagny', villages: 0, population: 400 },
+    { name: 'Edda', villages: 1, population: 80 },
+    { name: 'Not on the map yet', villages: 1, population: 0 },
+  ])
+  expect(seen.alliance).toBeNull()
+})
+
+test('an admin is offered the alliances on the map, and a plain member is not', async () => {
+  expect((await read()).alliances).toEqual([
+    { id: 9, tag: 'GATE', players: 1 },
+    { id: 7, tag: 'WALL', players: 3 },
+  ])
+  expect(await read(other)).not.toHaveProperty('alliances')
+})
+
+test('once an admin has chosen the alliance, everyone sees how much of it is synced', async () => {
+  expect((await choose(member, 7)).status).toBe(204)
+  const alliance = { id: 7, tag: 'WALL', players: 3, villages: 4, population: 700, syncedPlayers: 2 }
+  expect((await read()).alliance).toEqual(alliance)
+  expect((await read(other)).alliance).toEqual(alliance)
+
+  expect((await choose(member, 9)).status).toBe(204)
+  expect((await read()).alliance).toMatchObject({ tag: 'GATE', players: 1, syncedPlayers: 1 })
+
+  expect((await choose(member, null)).status).toBe(204)
+  expect((await read()).alliance).toBeNull()
+})
+
+test('only an admin can choose, and only an alliance that is on the map', async () => {
+  await choose(member, 7)
+  expect((await choose(other, 9)).status).toBe(403)
+  expect((await choose(outsider, 9)).status).toBe(403)
+  for (const unknown of [12345, 0, '7', undefined]) {
+    expect((await choose(member, unknown)).status).toBe(400)
+  }
+  expect((await read()).alliance).toMatchObject({ tag: 'WALL' })
+})
+
+test('an alliance that has left the map counts as none chosen', async () => {
+  await choose(member, 9)
+  await db
+    .delete(mapVillages)
+    .where(and(eq(mapVillages.gameworldId, worldId), eq(mapVillages.travianAllianceId, 9)))
+  expect((await read()).alliance).toBeNull()
 })

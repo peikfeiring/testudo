@@ -88,6 +88,9 @@ export const groups = pgTable(
     defChannelId: text().notNull(),
     // null: every member of the group is a def leader.
     defLeaderRoleId: text(),
+    // The Travian alliance the group plays as, chosen by an admin. Its size on the
+    // map is what "how much of the alliance uses Testudo" is measured against.
+    travianAllianceId: integer(),
   },
   (t) => [
     unique().on(t.discordGuildId, t.gameworldId),

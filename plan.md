@@ -81,6 +81,7 @@ Groups and membership follow these rules:
 - A user who is in a group's Discord server is a member of that group. Their role comes from Discord: Manage Server gives admin, the group's def leader role gives def leader, anyone else is a member. A group without a def leader role treats every member as a def leader.
 - Anyone can sign in. Creating a group needs a right that the owner of the installation grants to a user, plus Manage Server on the Discord server. Taking the right away leaves existing groups working.
 - The bot does nothing in a Discord server that has no group.
+- A group's admin links it to its Travian alliance, picked from the alliances on the gameworld's map. The alliance's player count on the map is what "how much of the alliance is in Testudo" is measured against.
 - A user belongs to at most one group per gameworld. If two of their Discord servers have a group on the same gameworld, they stay in the one they joined first, so one alliance's data never reaches another.
 - A capture goes to the group the user belongs to on the gameworld of the captured page.
 - The extension is paired only for a user who is in a group. Outside every group there is nowhere for a capture to go, so no token is given.

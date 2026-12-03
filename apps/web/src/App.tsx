@@ -109,6 +109,12 @@ export function App() {
     go(`/groups/${id}`)
   }
 
+  // A new group opens on its dashboard, where its admin chooses the alliance.
+  async function groupsChanged(createdGroupId?: number) {
+    await loadGroups()
+    if (createdGroupId !== undefined) chooseGroup(String(createdGroupId))
+  }
+
   return (
     <div className="page">
       <header className="masthead">
@@ -166,7 +172,7 @@ export function App() {
               groups={groups}
               conflicts={conflicts}
               canCreate={user.canCreateGroups}
-              onChanged={() => void loadGroups()}
+              onChanged={(createdGroupId) => void groupsChanged(createdGroupId)}
             />
           </>
         ) : group && groupPath?.[2] ? (
@@ -213,7 +219,7 @@ export function App() {
                 groups={groups}
                 conflicts={conflicts}
                 canCreate={user.canCreateGroups}
-                onChanged={() => void loadGroups()}
+                onChanged={(createdGroupId) => void groupsChanged(createdGroupId)}
               />
             )}
           </>

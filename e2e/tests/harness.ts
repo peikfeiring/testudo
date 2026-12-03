@@ -47,7 +47,7 @@ export async function createSignedInUser() {
     // Puts the user in a new group on a gameworld of its own. The web UI's list of
     // groups is answered here and not by the backend, which would first bring
     // memberships in line with Discord, where this group does not exist.
-    async joinGroup(context: BrowserContext) {
+    async joinGroup(context: BrowserContext, role: 'member' | 'admin' = 'member') {
       const host = `e2e${randomUUID().slice(0, 8)}.x1.europe.travian.com`
       const world = await db.query(
         'insert into gameworlds (host, speed, map_imported_at) values ($1, 1, now()) returning id',
@@ -62,13 +62,13 @@ export async function createSignedInUser() {
       )
       const groupId = Number(group.rows[0].id)
       await db.query(
-        "insert into memberships (group_id, gameworld_id, user_id, role) values ($1, $2, $3, 'member')",
-        [groupId, worldId, rows[0].id],
+        'insert into memberships (group_id, gameworld_id, user_id, role) values ($1, $2, $3, $4)',
+        [groupId, worldId, rows[0].id, role],
       )
       await context.route('**/api/groups', (route) =>
         route.fulfill({
           json: {
-            groups: [{ id: groupId, name: 'Sample Group', gameworld: host, role: 'member' }],
+            groups: [{ id: groupId, name: 'Sample Group', gameworld: host, role }],
             conflicts: [],
           },
         }),

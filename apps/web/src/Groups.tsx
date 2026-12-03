@@ -20,7 +20,7 @@ export function Groups({
   groups: Group[]
   conflicts: Conflict[]
   canCreate: boolean
-  onChanged: () => void
+  onChanged: (createdGroupId?: number) => void
 }) {
   const [creating, setCreating] = useState(false)
 
@@ -62,9 +62,9 @@ export function Groups({
       )}
       {creating && (
         <CreateGroup
-          onDone={() => {
+          onDone={(createdGroupId) => {
             setCreating(false)
-            onChanged()
+            onChanged(createdGroupId)
           }}
         />
       )}
@@ -72,7 +72,7 @@ export function Groups({
   )
 }
 
-function CreateGroup({ onDone }: { onDone: () => void }) {
+function CreateGroup({ onDone }: { onDone: (createdGroupId?: number) => void }) {
   const [guilds, setGuilds] = useState<Named[] | null>(null)
   const [inviteUrl, setInviteUrl] = useState('')
   const [guildId, setGuildId] = useState('')
@@ -106,8 +106,8 @@ function CreateGroup({ onDone }: { onDone: () => void }) {
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ ...form, guildId }),
     })
-    if (res.ok) return onDone()
     const body = await res.json().catch(() => null)
+    if (res.ok) return onDone(body?.id)
     setError(body?.error ?? 'The group was not created. Try again.')
   }
 
@@ -125,7 +125,7 @@ function CreateGroup({ onDone }: { onDone: () => void }) {
             <button className="button-quiet" onClick={() => void loadGuilds()}>
               Check again
             </button>
-            <button className="button-quiet" onClick={onDone}>
+            <button className="button-quiet" onClick={() => onDone()}>
               Cancel
             </button>
           </div>
@@ -197,7 +197,7 @@ function CreateGroup({ onDone }: { onDone: () => void }) {
           <button className="button" disabled={!options}>
             Create group
           </button>
-          <button className="button-quiet" type="button" onClick={onDone}>
+          <button className="button-quiet" type="button" onClick={() => onDone()}>
             Cancel
           </button>
         </div>

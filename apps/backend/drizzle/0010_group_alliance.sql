@@ -1,0 +1,1 @@
+ALTER TABLE "groups" ADD COLUMN "travian_alliance_id" integer;

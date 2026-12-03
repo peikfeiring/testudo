@@ -42,13 +42,17 @@ export type GroupStatus = {
   members: number
   // Travian accounts synced by the extension. Population comes from the map import.
   accounts: { name: string; villages: number; population: number }[]
-  // The alliance most synced accounts belong to, as the map shows it. Null while
-  // nothing is synced or those accounts are in no alliance.
+  // The alliance an admin linked the group to, as the map shows it. Null until one
+  // is chosen, and again if the alliance is gone from the map.
   alliance: {
+    id: number
     tag: string
     players: number
     villages: number
     population: number
+    // Players of the alliance whose account is synced.
     syncedPlayers: number
   } | null
+  // Present for admins: the alliances on the gameworld's map, to choose from.
+  alliances?: { id: number; tag: string; players: number }[]
 }

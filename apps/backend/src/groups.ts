@@ -4,7 +4,15 @@ import { and, count, countDistinct, eq, gt, inArray, max, sum } from 'drizzle-or
 import { Hono } from 'hono'
 import { sessionUser } from './auth.ts'
 import { db } from './db/client.ts'
-import { accounts, gameworlds, groups, mapVillages, memberships, villages } from './db/schema.ts'
+import {
+  accounts,
+  accountUsers,
+  gameworlds,
+  groups,
+  mapVillages,
+  memberships,
+  villages,
+} from './db/schema.ts'
 import { botGuilds, botInviteUrl, guildMember, guildOptions } from './discord.ts'
 import { importStaleMaps } from './map/import.ts'
 import { syncMemberships } from './memberships.ts'
@@ -108,6 +116,13 @@ export const groupRoutes = new Hono<{ Variables: { user: SessionUser } }>()
           .groupBy(mapVillages.travianPlayerId, mapVillages.travianAllianceId)
       : []
 
+    const mine = await db
+      .select({ account: accounts.name, villagesCapturedAt: accounts.villagesCapturedAt })
+      .from(accountUsers)
+      .innerJoin(accounts, eq(accounts.id, accountUsers.accountId))
+      .where(and(eq(accountUsers.userId, c.get('user').id), eq(accounts.groupId, group.id)))
+      .orderBy(accounts.name)
+
     const [alliance] = group.allianceId
       ? await db
           .select({
@@ -137,6 +152,10 @@ export const groupRoutes = new Hono<{ Variables: { user: SessionUser } }>()
           }
         : null,
       alliances: group.role === 'admin' ? await alliancesOn(group.gameworldId) : undefined,
+      mine: mine.map(({ account, villagesCapturedAt }) => ({
+        account,
+        captures: { villages: villagesCapturedAt?.toISOString() ?? null },
+      })),
     })
   })
   .put('/groups/:groupId/alliance', async (c) => {

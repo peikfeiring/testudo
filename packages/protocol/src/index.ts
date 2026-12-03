@@ -55,4 +55,9 @@ export type GroupStatus = {
   } | null
   // Present for admins: the alliances on the gameworld's map, to choose from.
   alliances?: { id: number; tag: string; players: number }[]
+  // The accounts the asking user plays in this group, with when the extension last
+  // read each kind of thing from the game for it. Null: never.
+  mine: { account: string; captures: Record<CaptureKind, string | null> }[]
 }
+
+export type CaptureKind = 'villages'

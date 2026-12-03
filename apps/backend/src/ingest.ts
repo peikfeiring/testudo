@@ -67,10 +67,15 @@ export const ingest = new Hono().post('/', async (c) => {
   await db.transaction(async (tx) => {
     const [account] = await tx
       .insert(accounts)
-      .values({ groupId: group.id, travianPlayerId: onMap.travianPlayerId, name: ownPlayer.name })
+      .values({
+        groupId: group.id,
+        travianPlayerId: onMap.travianPlayerId,
+        name: ownPlayer.name,
+        villagesCapturedAt: new Date(),
+      })
       .onConflictDoUpdate({
         target: [accounts.groupId, accounts.travianPlayerId],
-        set: { name: ownPlayer.name },
+        set: { name: ownPlayer.name, villagesCapturedAt: new Date() },
       })
       .returning({ id: accounts.id })
     const accountId = account!.id

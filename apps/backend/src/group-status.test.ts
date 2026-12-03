@@ -3,7 +3,16 @@ import { and, eq } from 'drizzle-orm'
 import { afterAll, beforeAll, expect, test, vi } from 'vitest'
 import { app } from './app.ts'
 import { db } from './db/client.ts'
-import { accounts, gameworlds, groups, mapVillages, memberships, users, villages } from './db/schema.ts'
+import {
+  accounts,
+  accountUsers,
+  gameworlds,
+  groups,
+  mapVillages,
+  memberships,
+  users,
+  villages,
+} from './db/schema.ts'
 import { signIn } from './test/sign-in.ts'
 
 vi.mock('./discord.ts', () => ({ guildMember: async () => null }))
@@ -74,7 +83,7 @@ afterAll(async () => {
 })
 
 test('a group with nothing synced reports its members and no alliance', async () => {
-  expect(await read()).toEqual({ members: 2, accounts: [], alliance: null, alliances: [] })
+  expect(await read()).toEqual({ members: 2, accounts: [], alliance: null, alliances: [], mine: [] })
 })
 
 test('only members of the group see its status', async () => {
@@ -106,6 +115,24 @@ test('synced accounts come with their villages and their population on the map',
     { name: 'Not on the map yet', villages: 1, population: 0 },
   ])
   expect(seen.alliance).toBeNull()
+})
+
+test('a user is told when each of their own accounts was last read, and nobody else\'s', async () => {
+  const readAt = new Date('2026-12-01T10:00:00Z')
+  const [me] = await db.select().from(users).where(eq(users.discordUserId, other.id))
+  const mine = await db.select().from(accounts).where(eq(accounts.groupId, groupId))
+  const byName = (name: string) => mine.find((account) => account.name === name)!
+  await db.insert(accountUsers).values([
+    { groupId, accountId: byName('Aldric').id, userId: me!.id },
+    { groupId, accountId: byName('Bera').id, userId: me!.id },
+  ])
+  await db.update(accounts).set({ villagesCapturedAt: readAt }).where(eq(accounts.id, byName('Aldric').id))
+
+  expect((await read(other)).mine).toEqual([
+    { account: 'Aldric', captures: { villages: readAt.toISOString() } },
+    { account: 'Bera', captures: { villages: null } },
+  ])
+  expect((await read()).mine).toEqual([])
 })
 
 test('an admin is offered the alliances on the map, and a plain member is not', async () => {

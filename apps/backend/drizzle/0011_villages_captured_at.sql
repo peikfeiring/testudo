@@ -1,0 +1,1 @@
+ALTER TABLE "accounts" ADD COLUMN "villages_captured_at" timestamp with time zone;

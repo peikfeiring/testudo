@@ -89,10 +89,19 @@ test('stores the account and its villages in the group on that gameworld', async
 
   const [account] = await db.select().from(accounts).where(eq(accounts.groupId, groupId))
   expect(account).toMatchObject({ name: 'Aldric', travianPlayerId: 4242 })
+  expect(Date.now() - account!.villagesCapturedAt!.getTime()).toBeLessThan(5000)
   expect(await storedVillages()).toEqual([
     { id: 10, name: 'Hold', x: 1, y: 1 },
     { id: 11, name: 'Mill', x: 2, y: -3 },
   ])
+})
+
+test('the same capture again changes nothing but the time the account was last read', async () => {
+  const longAgo = new Date('2026-01-01T00:00:00Z')
+  await db.update(accounts).set({ villagesCapturedAt: longAgo }).where(eq(accounts.groupId, groupId))
+  await send(member, capture([{ id: 10, name: 'Hold', x: 1, y: 1 }, { id: 11, name: 'Mill', x: 2, y: -3 }]))
+  const [account] = await db.select().from(accounts).where(eq(accounts.groupId, groupId))
+  expect(account!.villagesCapturedAt!.getTime()).toBeGreaterThan(longAgo.getTime())
 })
 
 test('the same capture again changes nothing, and a new one replaces the village list', async () => {

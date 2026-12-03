@@ -135,6 +135,8 @@ export const accounts = pgTable(
     groupId: groupId(),
     travianPlayerId: integer().notNull(),
     name: text().notNull(),
+    // When the extension last read this account's village list from a game page.
+    villagesCapturedAt: instant(),
   },
   (t) => [unique().on(t.groupId, t.travianPlayerId)],
 )

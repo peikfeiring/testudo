@@ -55,15 +55,26 @@ test('a member calls for defense for their own village, logs the troops they sen
     await expect(page.getByText(/Lands in 0:59:\d\d/)).toBeVisible()
     await expect(page.getByText('0 of 1,000 sent')).toBeVisible()
     await expect(page.getByText('Two rams')).toBeVisible()
+    await expect(page.getByText('No answer yet')).toBeVisible()
+
+    // What pressing "I'm sending" on the call's Discord message stores.
+    await user.db.query(
+      `insert into pledges (group_id, def_call_id, user_id, response)
+       select group_id, id, $2, 'sending' from def_calls where group_id = $1`,
+      [groupId, user.id],
+    )
+    await page.reload()
+    await expect(page.getByText('1 sending')).toBeVisible()
+    await expect(page.getByText('No answer yet')).toBeHidden()
 
     await page.getByLabel('Troops you sent').fill('400')
     await page.getByRole('button', { name: 'Log sent troops' }).click()
     await expect(page.getByText('400 of 1,000 sent, 400 unverified')).toBeVisible()
 
     await page.getByRole('link', { name: 'Dashboard' }).click()
-    await expect(page.getByRole('link', { name: /Sample Village \(12\|-34\)/ })).toContainText(
-      '400 of 1,000 sent',
-    )
+    const row = page.getByRole('link', { name: /Sample Village \(12\|-34\)/ })
+    await expect(row).toContainText('400 of 1,000 sent')
+    await expect(row).toContainText('1 sending')
     await page.getByRole('link', { name: /Sample Village/ }).click()
 
     await page.getByRole('button', { name: 'Remove' }).click()

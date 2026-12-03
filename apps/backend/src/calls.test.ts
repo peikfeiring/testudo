@@ -166,6 +166,14 @@ test('a call is made even when Discord cannot be reached, and is then left out o
   quiet.mockRestore()
 })
 
+test('a member is offered their own synced villages as targets, and nobody else\'s', async () => {
+  const offered = async (user: { id: string }) =>
+    (await (await request(user, 'GET', `/villages?group=${groupId}`)).json()) as { villages: unknown[] }
+  expect((await offered(attacked)).villages).toEqual([{ name: 'Hold', x: 10, y: -20 }])
+  expect((await offered(caller)).villages).toEqual([])
+  expect((await request(outsider, 'GET', `/villages?group=${groupId}`)).status).toBe(403)
+})
+
 test('a village that is not on the map yet can still be called for', async () => {
   const call = await created(caller, { x: 55, y: 55 })
   expect(call.village).toBeNull()

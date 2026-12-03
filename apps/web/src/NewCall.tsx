@@ -9,9 +9,15 @@ function countdownSeconds(text: string) {
 }
 
 type Target = { name: string; player: string } | null
+type Village = { name: string; x: number; y: number }
+
+const BY_COORDINATES = 'coordinates'
 
 export function NewCall({ group }: { group: Group }) {
   const groupId = group.id
+  const [mine, setMine] = useState<Village[] | null>(null)
+  // The position of one of the member's own villages in the list, or BY_COORDINATES.
+  const [choice, setChoice] = useState('')
   const [x, setX] = useState('')
   const [y, setY] = useState('')
   const [target, setTarget] = useState<Target | undefined>(undefined)
@@ -19,15 +25,28 @@ export function NewCall({ group }: { group: Group }) {
   const [existingCallId, setExistingCallId] = useState<number | null>(null)
 
   useEffect(() => {
+    fetch(`/api/calls/villages?group=${groupId}`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((body) => {
+        const villages: Village[] = body?.villages ?? []
+        setMine(villages)
+        setChoice(villages.length === 0 ? BY_COORDINATES : villages.length === 1 ? '0' : '')
+      })
+  }, [groupId])
+
+  const byCoordinates = choice === BY_COORDINATES
+  const own = choice === '' || byCoordinates ? undefined : mine?.[Number(choice)]
+
+  useEffect(() => {
     setTarget(undefined)
-    if (x === '' || y === '') return
+    if (!byCoordinates || x === '' || y === '') return
     const lookup = new AbortController()
     fetch(`/api/calls/target?group=${groupId}&x=${x}&y=${y}`, { signal: lookup.signal })
       .then((res) => (res.ok ? res.json() : null))
       .then((body) => body && setTarget(body.village))
       .catch(() => {})
     return () => lookup.abort()
-  }, [groupId, x, y])
+  }, [groupId, byCoordinates, x, y])
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -43,8 +62,8 @@ export function NewCall({ group }: { group: Group }) {
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({
         groupId,
-        x: Number(x),
-        y: Number(y),
+        x: own ? own.x : Number(x),
+        y: own ? own.y : Number(y),
         landsInSeconds,
         upkeepNeeded: Number(form.get('upkeepNeeded')),
         note: form.get('note'),
@@ -70,40 +89,60 @@ export function NewCall({ group }: { group: Group }) {
       <section className="section">
         <form className="card" onSubmit={submit}>
           <div className="card-body">
-            <div className="field">
-              <span className="field-label" id="target-label">
-                Attacked village
-              </span>
-              <span className="coordinate-inputs">
-                <input
-                  type="number"
-                  min={-400}
-                  max={400}
-                  placeholder="x"
-                  aria-label="x coordinate"
-                  value={x}
-                  onChange={(event) => setX(event.target.value)}
-                  required
-                />
-                <input
-                  type="number"
-                  min={-400}
-                  max={400}
-                  placeholder="y"
-                  aria-label="y coordinate"
-                  value={y}
-                  onChange={(event) => setY(event.target.value)}
-                  required
-                />
-              </span>
-              <span className="field-hint" aria-live="polite">
-                {target === undefined
-                  ? 'The coordinates of the village under attack.'
-                  : target
-                    ? `${target.name}, a village of ${target.player}.`
-                    : 'The map has no village there. It updates once a day, so check the coordinates unless the village is new.'}
-              </span>
-            </div>
+            {mine && mine.length > 0 && (
+              <label className="field">
+                <span className="field-label">Attacked village</span>
+                <select value={choice} onChange={(event) => setChoice(event.target.value)} required>
+                  <option value="" disabled>
+                    Choose a village
+                  </option>
+                  {mine.map((village, index) => (
+                    <option key={index} value={index}>
+                      {village.name} ({village.x}|{village.y})
+                    </option>
+                  ))}
+                  <option value={BY_COORDINATES}>Another village, by coordinates</option>
+                </select>
+              </label>
+            )}
+            {mine && byCoordinates && (
+              <div className="field">
+                <span className="field-label">
+                  {mine.length > 0 ? 'Coordinates' : 'Attacked village'}
+                </span>
+                <span className="coordinate-inputs">
+                  <input
+                    type="number"
+                    min={-400}
+                    max={400}
+                    placeholder="x"
+                    aria-label="x coordinate"
+                    value={x}
+                    onChange={(event) => setX(event.target.value)}
+                    required
+                  />
+                  <input
+                    type="number"
+                    min={-400}
+                    max={400}
+                    placeholder="y"
+                    aria-label="y coordinate"
+                    value={y}
+                    onChange={(event) => setY(event.target.value)}
+                    required
+                  />
+                </span>
+                <span className="field-hint" aria-live="polite">
+                  {target === undefined
+                    ? mine.length > 0
+                      ? 'The coordinates of the village under attack.'
+                      : 'The coordinates of the village under attack. Your own villages are offered here once the extension has read them.'
+                    : target
+                      ? `${target.name}, a village of ${target.player}.`
+                      : 'The map has no village there. It updates once a day, so check the coordinates unless the village is new.'}
+                </span>
+              </div>
+            )}
             <label className="field">
               <span className="field-label">Lands in</span>
               <input name="landsIn" placeholder="1:23:45" inputMode="numeric" required />

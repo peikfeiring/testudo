@@ -355,6 +355,21 @@ export const calls = new Hono<{ Variables: { user: SessionUser } }>()
     const [call] = await loadCalls(eq(defCalls.id, created.id))
     return c.json(call, 201)
   })
+  // The asking user's own villages in the group: the usual targets of a call.
+  .get('/villages', async (c) => {
+    const user = c.get('user')
+    const groupId = whole(c.req.query('group'))
+    if (groupId === null || !(await roleIn(groupId, user.id))) {
+      return c.json({ error: NOT_IN_GROUP }, 403)
+    }
+    const mine = await db
+      .select({ name: villages.name, x: villages.x, y: villages.y })
+      .from(villages)
+      .innerJoin(accountUsers, eq(accountUsers.accountId, villages.accountId))
+      .where(and(eq(villages.groupId, groupId), eq(accountUsers.userId, user.id)))
+      .orderBy(villages.name, villages.id)
+    return c.json({ villages: mine })
+  })
   .get('/target', async (c) => {
     const groupId = whole(c.req.query('group'))
     const x = whole(c.req.query('x'))

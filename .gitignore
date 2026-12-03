@@ -5,3 +5,6 @@ dist
 .env
 
 test-results
+
+# Saved game pages hold the owner's account details and stay local.
+packages/parsers/samples/

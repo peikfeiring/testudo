@@ -10,6 +10,7 @@ import {
   groups,
   mapVillages,
   memberships,
+  parserFailures,
   users,
   villages,
 } from './db/schema.ts'
@@ -81,6 +82,61 @@ test('refuses a request without a paired extension, and a malformed capture', as
   expect(anonymous.status).toBe(401)
   expect((await send(member, { gameworld: 'example.com', ownPlayer: {} })).status).toBe(400)
   expect((await send(member, capture([{ id: 1, name: 'Hold', x: 1.5, y: 1 }]))).status).toBe(400)
+})
+
+test('a parser failure is stored once and counted from then on', async () => {
+  const logged = vi.spyOn(console, 'error').mockImplementation(() => {})
+  const failure = { gameworld: host, parser: 'ownPlayer', page: '/dorf1.php', error: 'TypeError', version: '0.0.1' }
+  const report = (body: unknown, token = tokens[member.id]) =>
+    app.request('/api/ingest/failures', {
+      method: 'POST',
+      headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+    })
+
+  expect((await report(failure)).status).toBe(204)
+  expect((await report({ ...failure, extra: 'is dropped' }, tokens[sitter.id])).status).toBe(204)
+  expect((await report({ ...failure, version: '0.0.2' })).status).toBe(204)
+
+  const stored = await db.select().from(parserFailures).where(eq(parserFailures.gameworld, host))
+  expect(
+    stored
+      .map(({ parser, page, error, version, count }) => ({ parser, page, error, version, count }))
+      .sort((a, b) => a.version.localeCompare(b.version)),
+  ).toEqual([
+    { parser: 'ownPlayer', page: '/dorf1.php', error: 'TypeError', version: '0.0.1', count: 2 },
+    { parser: 'ownPlayer', page: '/dorf1.php', error: 'TypeError', version: '0.0.2', count: 1 },
+  ])
+  expect(stored.every((row) => row.lastSeenAt >= row.firstSeenAt)).toBe(true)
+  // The server log gets a line the first time, not on every page view of every member.
+  expect(logged).toHaveBeenCalledTimes(2)
+  logged.mockRestore()
+
+  await db.delete(parserFailures).where(eq(parserFailures.gameworld, host))
+})
+
+test('a parser failure report needs a paired extension and can say only where the parser failed', async () => {
+  const failure = { gameworld: host, parser: 'ownPlayer', page: '/dorf1.php', error: 'TypeError', version: '0.0.1' }
+  const report = (body: unknown, token = tokens[member.id]) =>
+    app.request('/api/ingest/failures', {
+      method: 'POST',
+      headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+    })
+
+  expect((await report(failure, 'not-a-token')).status).toBe(401)
+  for (const malformed of [
+    { ...failure, gameworld: 'example.com' },
+    { ...failure, page: 'dorf1.php' },
+    { ...failure, page: '/build.php?newdid=12345' },
+    { ...failure, error: 'Unexpected token "Aldric" in JSON' },
+    { ...failure, version: 'x'.repeat(21) },
+    { ...failure, parser: undefined },
+    null,
+  ]) {
+    expect((await report(malformed)).status).toBe(400)
+  }
+  expect(await db.select().from(parserFailures).where(eq(parserFailures.gameworld, host))).toEqual([])
 })
 
 test('stores the account and its villages in the group on that gameworld', async () => {

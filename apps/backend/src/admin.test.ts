@@ -1,8 +1,8 @@
-import { inArray } from 'drizzle-orm'
+import { eq, inArray } from 'drizzle-orm'
 import { afterAll, beforeAll, expect, test } from 'vitest'
 import { app } from './app.ts'
 import { db } from './db/client.ts'
-import { users } from './db/schema.ts'
+import { parserFailures, users } from './db/schema.ts'
 import { env } from './env.ts'
 import { signIn } from './test/sign-in.ts'
 
@@ -91,4 +91,27 @@ test('bad requests are refused', async () => {
   const { id } = await me(otherSession)
   expect((await allow(ownerSession, id, 'yes')).status).toBe(400)
   expect((await allow(ownerSession, 999999999, true)).status).toBe(404)
+})
+
+test('the owner sees where parsers failed, the latest first, and nobody else does', async () => {
+  const gameworld = `t${run}.x1.europe.travian.com`
+  const failure = { gameworld, parser: 'ownPlayer', error: 'TypeError', version: '0.0.1' }
+  await db.insert(parserFailures).values([
+    { ...failure, page: '/dorf1.php', count: 3, lastSeenAt: new Date('2026-12-01T10:00:00Z') },
+    { ...failure, page: '/dorf2.php', lastSeenAt: new Date('2026-12-02T10:00:00Z') },
+  ])
+  const list = (session: string) =>
+    app.request('/api/admin/parser-failures', { headers: { cookie: session } })
+
+  const seen = ((await (await list(ownerSession)).json()) as { gameworld: string }[]).filter(
+    (row) => row.gameworld === gameworld,
+  )
+  expect(seen).toEqual([
+    { ...failure, page: '/dorf2.php', count: 1, firstSeenAt: expect.any(String), lastSeenAt: '2026-12-02T10:00:00.000Z' },
+    { ...failure, page: '/dorf1.php', count: 3, firstSeenAt: expect.any(String), lastSeenAt: '2026-12-01T10:00:00.000Z' },
+  ])
+  expect((await list(otherSession)).status).toBe(403)
+  expect((await app.request('/api/admin/parser-failures')).status).toBe(401)
+
+  await db.delete(parserFailures).where(eq(parserFailures.gameworld, gameworld))
 })

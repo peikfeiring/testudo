@@ -26,9 +26,15 @@ const OWN_PLAYER = {
   village: { id: 1 },
   villageList: [{ id: 1, name: 'Sample Village', x: 0, y: 0 }],
 }
-const GAME_PAGE = `<!doctype html><link rel="icon" href="data:,"><title>Travian</title>
+const gamePage = (ownPlayer: object) => `<!doctype html><link rel="icon" href="data:,"><title>Travian</title>
 <p>Game page</p>
-<script>var boot = { viewData: ${JSON.stringify({ ownPlayer: OWN_PLAYER })} }</script>`
+<script>var boot = { viewData: ${JSON.stringify({ ownPlayer })} }</script>`
+// What a game update could do to a page: drop something the parser reads, or
+// change the shape of it so that what is read is no longer a village.
+const PAGES: Record<string, string> = {
+  '/without-villages.php': gamePage({ ...OWN_PLAYER, villageList: undefined }),
+  '/without-coordinates.php': gamePage({ ...OWN_PLAYER, villageList: [{ id: 1, name: 'Sample Village' }] }),
+}
 const QUIET_MS = 2000
 
 const rogueExtension = fileURLToPath(new URL('../fixtures/rogue-extension', import.meta.url))
@@ -42,7 +48,9 @@ const isTravian = (host: string) => /(^|\.)travian\.com$/.test(host)
 test.beforeAll(async () => {
   proxy = createServer((req, res) => {
     if (isTravian(new URL(req.url!).hostname)) travianRequests.push(req.url!)
-    res.writeHead(200, { 'content-type': 'text/html' }).end(GAME_PAGE)
+    res
+      .writeHead(200, { 'content-type': 'text/html' })
+      .end(PAGES[new URL(req.url!).pathname] ?? gamePage(OWN_PLAYER))
   })
   proxy.on('connect', (req, socket) => {
     const host = req.url!.replace(/:\d+$/, '')
@@ -142,6 +150,54 @@ test('opening a game page syncs the account to the member\'s group, and the dash
     expect(travianRequests).toEqual([`http://${host}/dorf1.php`])
   } finally {
     await context.close()
+    await user.remove()
+  }
+})
+
+test('a game page the parser cannot read is reported to the backend, and the player sees nothing of it', async () => {
+  const user = await createSignedInUser()
+  const context = await launchWithExtension(testudoExtension, proxyUrl)
+  let gameworld: string | undefined
+  try {
+    const { host } = await user.joinGroup(context)
+    gameworld = host
+    await user.signIn(context)
+    const page = await context.newPage()
+    await page.goto(WEB_URL)
+    await expect(page.getByText('Extension: connected')).toBeVisible()
+
+    const complaints: string[] = []
+    page.on('pageerror', (error) => complaints.push(error.message))
+    page.on('console', (message) => {
+      if (message.type() === 'error') complaints.push(message.text())
+    })
+    const playerNavigations = [
+      `http://${host}/without-villages.php`,
+      `http://${host}/without-coordinates.php`,
+    ]
+    for (const url of playerNavigations) {
+      await page.goto(url)
+      await expect(page.getByText('Game page')).toBeVisible()
+    }
+
+    const { version } = JSON.parse(readFileSync(`${testudoExtension}/manifest.json`, 'utf8'))
+    await expect
+      .poll(async () => {
+        const { rows } = await user.db.query(
+          'select parser, page, error, version, count from parser_failures where gameworld = $1 order by page',
+          [host],
+        )
+        return rows
+      })
+      .toEqual([
+        { parser: 'ownPlayer', page: '/without-coordinates.php', error: 'malformed capture', version, count: 1 },
+        { parser: 'ownPlayer', page: '/without-villages.php', error: 'TypeError', version, count: 1 },
+      ])
+    expect(complaints).toEqual([])
+    expect(travianRequests).toEqual(playerNavigations)
+  } finally {
+    await context.close()
+    if (gameworld) await user.db.query('delete from parser_failures where gameworld = $1', [gameworld])
     await user.remove()
   }
 })

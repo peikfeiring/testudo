@@ -44,6 +44,38 @@ test('an admin links the group to its alliance and sees how much of it is in Tes
 
     await page.getByRole('link', { name: 'Group settings' }).click()
     await expect(page.getByLabel('Alliance of this group')).toHaveValue('3')
+
+    // The alliance's other player joins, so nobody is missing any more.
+    await user.db.query(
+      "insert into accounts (group_id, travian_player_id, name) values ($1, 8, 'Another Player')",
+      [groupId],
+    )
+    await page.getByRole('link', { name: 'Dashboard' }).click()
+    await expect(page.getByRole('heading', { name: 'Active def calls' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Alliance status' })).toBeHidden()
+  } finally {
+    await user.remove()
+  }
+})
+
+test('somebody who is not a leader of the group does not see who has joined', async ({
+  context,
+  page,
+}) => {
+  const user = await createSignedInUser()
+  try {
+    const { groupId } = await user.joinGroup(context)
+    await user.db.query(
+      "insert into accounts (group_id, travian_player_id, name) values ($1, 7, 'Sample Player')",
+      [groupId],
+    )
+    await user.signIn(context)
+
+    await page.goto(WEB_URL)
+    await expect(page.getByText('0 of 2 in place')).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Active def calls' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Alliance status' })).toBeHidden()
+    await expect(page.getByText('Sample Player')).toBeHidden()
   } finally {
     await user.remove()
   }

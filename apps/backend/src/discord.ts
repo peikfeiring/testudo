@@ -19,6 +19,9 @@ export function botGuilds() {
 // null means the user is not in that Discord server. Any other failure throws, so
 // that a Discord outage is never mistaken for everybody having left.
 export async function guildMember(guildId: string, discordUserId: string) {
+  // Until the bot has connected it knows no servers at all, and that must not read
+  // as the user having left every one of them.
+  if (env.discordBotToken && !bot.isReady()) throw new Error('the Discord bot is not connected')
   const guild = bot.guilds.cache.get(guildId)
   if (!guild) return null
   try {

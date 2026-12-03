@@ -108,17 +108,21 @@ test('opening a game page syncs the account and its villages to the member\'s gr
      values ($1, 'Sample Group', 'e2e', 'e2e') returning id`,
     [worldId],
   )
-  await user.db.query(
-    "insert into memberships (group_id, gameworld_id, user_id, role) values ($1, $2, $3, 'member')",
-    [group.rows[0].id, worldId, user.id],
-  )
 
   const context = await launchWithExtension(testudoExtension, proxyUrl)
   try {
     await user.signIn(context)
     const page = await context.newPage()
+    const membershipsSynced = page.waitForResponse((res) => res.url().endsWith('/api/groups'))
     await page.goto(WEB_URL)
     await expect(page.getByText('Extension: connected')).toBeVisible()
+    // The web page brings memberships in line with Discord, which knows nothing of
+    // this group and would take the membership away again.
+    await membershipsSynced
+    await user.db.query(
+      "insert into memberships (group_id, gameworld_id, user_id, role) values ($1, $2, $3, 'member')",
+      [group.rows[0].id, worldId, user.id],
+    )
     await page.goto(`http://${host}/dorf1.php`)
     await expect(page.getByText('Game page')).toBeVisible()
 

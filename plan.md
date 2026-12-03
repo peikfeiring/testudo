@@ -1,0 +1,249 @@
+# Travian alliance tool: build roadmap
+
+## Purpose and principles
+
+This is a coordination tool for a Travian: Legends alliance, built to replace Travco. Defense calls are the first feature and the measure of whether the tool works.
+
+The owner is a solo developer with no hard deadline. The tool serves one alliance first and must be able to take on other alliances later without a rewrite.
+
+This document is a build plan for a coding agent. Each phase lists scope, acceptance criteria and what is out of scope. Build phases in order and do not start a phase until the previous one meets its criteria.
+
+Every feature must meet these rules:
+
+- **No explanation needed.** A member can use any feature without a video or a guide. If a screen needs instructions, redesign the screen.
+- **Zero-effort sync.** Data reaches the tool as a side effect of playing normally. Members never copy, paste or click to sync.
+- **Free to sync.** The extension and syncing are never paid features.
+- **Discord first for members.** Members act from Discord. The web UI is for planning, overviews and settings.
+- **Numbers come from the game.** Progress on a call is measured from synced data, not from what members type.
+
+## Hard constraints
+
+The extension only reads pages the player has opened themselves. This is the one rule that cannot be traded away, because breaking it risks bans for every member who installs it.
+
+The [Travian: Legends game rules](https://travian.com/gamerules) forbid scripts and bots that automate actions on the account or resemble premium features. Travian's [support guidance](https://support.travian.com/en/articles/122-how-can-i-remove-a-bot-script-from-my-browser) asks players to contact Customer Services when unsure whether an extension is allowed.
+
+The extension must never:
+
+- Send any request to a Travian server, including fetching pages in the background or on a timer.
+- Click, fill in or submit anything in the game.
+- Navigate the player to a game page or open game tabs.
+- Add, hide or change anything in the game's interface.
+- Read or store the player's Travian password or session cookie.
+
+The extension may:
+
+- Read the content of a game page after the player has loaded it.
+- Send parsed data to this tool's own backend.
+- Show status in its own popup and toolbar icon.
+
+If a later feature seems to need more than this, stop and raise it with the owner instead of building it.
+
+## Architecture
+
+The tool has four parts and data flows one way out of the game: the extension reads, and the backend decides everything else.
+
+&#91;embedded content: architecture · 5 components and the game page\]
+
+Nothing flows back into the game. The bot and the web UI both read and write through the backend, which owns the database.
+
+| Part | Job | Used by |
+| --- | --- | --- |
+| Extension | Reads game pages the player opens and sends parsed data to the backend | Every member, without thinking about it |
+| Backend | Stores data, creates draft calls, matches reinforcements to calls, closes calls | The other three parts |
+| Discord bot | Posts and updates calls, takes button clicks, sends pings and reminders | Every member, daily |
+| Web UI | Onboarding, call details, manual entry, settings, later overviews and planning | Def leaders mostly, members sometimes |
+
+## Data model
+
+Every record belongs to a group, and a group belongs to one gameworld. That single rule is what lets the tool serve many alliances later, so apply it from the first migration.
+
+| Entity | What it holds | Notes |
+| --- | --- | --- |
+| Gameworld | Server address, speed, start date | One per Travian server |
+| Map village | Coordinates, name, owner, alliance, population | Imported from the gameworld's public map export. Verify the export's address and format in phase 0 |
+| User | Discord identity | No passwords stored |
+| Group | An alliance on one gameworld, its Discord server and channel settings | The tenant boundary |
+| Membership | User in a group, with a role: member, def leader or admin | Roles map from Discord roles |
+| Account | A Travian player on a gameworld | Several users can share one account, for duals and sitters |
+| Village | A village owned by a synced account | Links to its map village |
+| Capture | Page type, time, parser version, parsed payload | Audit trail and a way to reprocess after parser fixes |
+| Incoming attack | Target village, origin village, landing time, first seen | Deduplicated across repeated captures |
+| Def call | Target, landing time, amount needed, status, Discord message | Statuses: draft, open, filled, landed, cancelled |
+| Pledge | A member's "I'm sending" on a call | May exist without a matching reinforcement |
+| Reinforcement | Origin, destination, units, arrival time | Captured from the sender's game pages |
+| Troop snapshot | Units per village at a point in time | Added in phase 2 |
+
+Attribute every capture to the account shown on the page, not to the logged-in user. A sitter playing someone else's account must update that account's data.
+
+## Phase 0: Foundations
+
+Phase 0 ends when a blank version of every part runs end to end and the open decisions below are settled.
+
+Owner tasks, not for the agent:
+
+- [ ] Ask Travian Customer Services whether a read-only extension as described in Hard constraints is allowed, and record the answer in this doc.
+- [ ] Create the Discord application and a test Discord server.
+- [ ] Save sample game pages for the parser tests: rally point with incoming attacks, rally point with outgoing reinforcements, village list. Remove anything personal first.
+
+Agent tasks:
+
+- [x] Settle each item in Open decisions with the owner, then record the choice there.
+- [ ] Set up one repository holding the extension, backend, web UI, bot and a shared parsers package.
+- [ ] Create the database schema for the phase 1 entities in Data model.
+- [ ] Build Discord login for the web UI.
+- [ ] Build the extension pairing flow: the member signs in on the web UI and the extension connects without pasting a key.
+- [ ] Import map data for one gameworld and refresh it daily.
+- [ ] Add an automated test that fails if the extension sends any request to a Travian host.
+- [ ] Set up deployment and error reporting.
+
+Acceptance criteria:
+
+- A signed-in user with the extension installed sees "connected" in the extension popup and on the web UI.
+- The extension recognises which gameworld and account a game page belongs to.
+- The network test passes in continuous integration.
+
+## Phase 1: Def call MVP
+
+Phase 1 delivers one complete loop: an attack is seen, a call goes out in Discord, members send troops, and the call tracks itself to a close. Nothing outside that loop belongs in this phase.
+
+### The loop
+
+1. A member opens their rally point as usual. The extension reads the incoming attacks and sends them to the backend.
+2. The backend creates a draft call per attacked village, grouping all attacks on that village.
+3. The attacked member or a def leader confirms the draft and sets how much defense is needed.
+4. The bot posts the call in the group's def channel with target, landing time, amount needed and progress.
+5. Members click "I'm sending" on the Discord message, then send troops in the game.
+6. The sender's extension reads the outgoing reinforcement on their next rally point view and the backend adds it to the call.
+7. The bot edits the same message as progress changes.
+8. The call closes when it is filled, when the attack lands, or when someone cancels it.
+
+### Scope
+
+Extension, for Chrome and Firefox:
+
+- Parse the rally point's incoming attacks and outgoing reinforcements, and the village list.
+- Show connection state and last sync time in the popup. No other interface.
+
+Backend:
+
+- An ingest endpoint that is safe to call repeatedly with the same data.
+- Matching of captured reinforcements to open calls by destination village and arrival before landing time.
+- A scheduled job that closes calls at landing time.
+
+Discord bot:
+
+- A setup command where an admin picks the def channel and the def leader role.
+- One message per call, edited in place, with a thread for discussion.
+- Buttons: "I'm sending", "Can't help", and for def leaders "Cancel call".
+- Landing times shown with Discord timestamps so each member sees their own local time.
+
+Web UI:
+
+- Onboarding: sign in with Discord, install the extension, see it connect.
+- A list of drafts and open calls, and a page per call showing who sent what.
+- A form to create a call by hand from coordinates, landing time and amount.
+- A way to add a reinforcement by hand, marked as unverified.
+
+### Rules for this phase
+
+- **Never post a call automatically.** Most incoming attacks in Travian are fakes, so a person always confirms a draft.
+- **Manual entry is a fallback.** Members on phones may have no extension, so hand-entered reinforcements are allowed and shown as unverified.
+- **One unit for amounts.** Express defense needed and sent as crop upkeep of the troops, with a free-text note. Infantry and cavalry defense values come in phase 2.
+
+### Acceptance criteria
+
+- A new member gets from a Discord link to a connected extension in under 2 minutes without written instructions.
+- An incoming attack appears as a draft within 10 seconds of the member opening their rally point.
+- Repeated views of the same attack never create a second draft.
+- A reinforcement seen by the extension updates the call's Discord message within 10 seconds.
+- A call closes on its own at landing time and its message shows the final result.
+- Only the attacked member, def leaders and admins can confirm or cancel a call.
+- Every parser has tests that run against saved game pages.
+- When a parser fails, the extension reports the page type and parser version to the backend, and the member sees nothing break.
+
+### Out of scope
+
+- Travel times and "who can arrive in time".
+- Troop counts and alliance overviews.
+- Offense planning.
+- Translations, self-service signup for other alliances and payments.
+
+## Phase 2: Smarter defense
+
+Phase 2 makes the tool do the thinking a def leader does by hand: who has troops, who can arrive in time, and whether the village can feed them.
+
+Start this phase only after the alliance has run real def calls through phase 1 and the owner has collected their feedback.
+
+### Scope
+
+- Sync troop counts per village from the game pages that show them.
+- Calculate travel time from each member's villages to the target, using distance, unit speed and gameworld speed.
+- Show on each call which members can arrive before landing time and with how much defense.
+- Ping only those members in Discord, not the whole channel.
+- Express needs and progress as infantry defense and cavalry defense.
+- Confirm arrival from the defended member's rally point, so sent and arrived are tracked separately.
+- Warn when the reinforcements' upkeep exceeds what the defended village can feed.
+- Remind members whose troop data is older than a set age, by Discord DM, at most once a day.
+
+### Acceptance criteria
+
+- Travel times match the in-game value to within 1 second for 20 test cases covering each tribe.
+- A call pings only members who can arrive in time with defensive troops.
+- A def leader can see, without leaving the call page, how much defense is confirmed, sent and arrived.
+- Each member can see how fresh their own data is and who in the alliance can see it.
+
+### Out of scope
+
+- Battle simulation.
+- Recommending which exact troops each member should send.
+
+## Phases 3 to 5
+
+These phases are outlines. Write each one out to the level of phase 1 before starting it, using what the alliance learned from the phases before.
+
+| Phase | Goal | Main pieces | Done when |
+| --- | --- | --- | --- |
+| 3. Alliance view | Leaders see the alliance at a glance | Troop and village overview with filters, permissions from Discord roles, export to CSV | A def leader answers "how much defense do we have near these coordinates" in under 30 seconds |
+| 4. Offense | Plan and run attack operations | Target and wave planner, send-time calculation, personal reminders by Discord DM | An operation with 10 attackers runs with no spreadsheet |
+| 5. Open up | Other alliances can use the tool | Self-service group creation, translations, public store listings, privacy policy, a plan for hosting costs | A second alliance sets up with no help from the owner |
+
+Phase 5 keeps syncing free. If the tool needs income, charge for something else.
+
+## Open decisions
+
+Settled with the owner on 2026-12-03, except where marked pending.
+
+| Decision | Choice | Reason |
+| --- | --- | --- |
+| Where pages are parsed | In the extension, sending structured data only | Raw game pages never leave the browser, which is easier for members to trust |
+| Fixing parsers quickly | Keep page selectors in a config file the extension downloads from the backend | Store reviews can delay extension updates by days. Check each store's policy on remote configuration first |
+| Language and runtime | TypeScript for every part, on Node with pnpm workspaces | One language for a solo developer, and parsers shared between extension and tests |
+| Backend | One Hono service that also runs the bot with discord.js | One deployable. Small typed router with little to maintain |
+| Database | One Postgres database, accessed with Drizzle | Schema in TypeScript with generated SQL migrations |
+| Web UI | React and Vite single-page app, served by the backend | No second server |
+| Extension tooling | WXT | Chrome and Firefox builds from one source |
+| Sign-in | Discord only | Every member is assumed to have Discord. Roles and button clicks need the Discord identity anyway |
+| Hosting | One Hetzner VPS running Docker Compose, with Postgres on the same server and nightly off-server backups | Cheapest at one-alliance scale. Move to managed Postgres later |
+| Error reporting | Sentry for backend and web UI | Parser failures from the extension go to the tool's own backend |
+| Extension distribution before phase 5 | Unlisted store listings shared by link | Members install normally and get updates without a public launch |
+| Data retention | Delete a gameworld's data 30 days after it ends | Limits what is held and what can leak |
+| Product name | Testudo | Needed before store listings and the Discord application |
+| Travian's answer on the extension | Pending | Blocks giving the extension to members |
+
+## Risks
+
+| Risk | How the plan handles it |
+| --- | --- |
+| Travian changes its page markup and parsers break | Parser tests on saved pages, failure reports from the extension, selectors updatable without a store release |
+| Travian objects to the extension | Read-only design, automated network test, written answer from Customer Services before rollout, manual entry as a fallback |
+| Members play on phones without the extension | Hand-entered reinforcements and hand-created calls work from the web UI and Discord |
+| Fake attacks flood the def channel | Drafts are never posted without a person confirming |
+| Members distrust sharing troop data | Clear "who can see this" on every screen, roles tied to Discord roles, short data retention |
+| A spy joins the group | Admins can remove a member and revoke their extension connection at once. An audit log records who viewed overviews |
+| Scope grows before defense works | Each phase has an out of scope list. Phase 2 does not start until real calls have run on phase 1 |
+
+## Sources
+
+- [Travian: Legends game rules](https://travian.com/gamerules)
+- [How can I remove a bot or script from my browser? (Travian support)](https://support.travian.com/en/articles/122-how-can-i-remove-a-bot-script-from-my-browser)
+- [Travco (beta) extension, Chrome Web Store](https://chrome.google.com/webstore/detail/travco-beta/kfifhgicpgnncpabikgmnbdifjhcjgkf)

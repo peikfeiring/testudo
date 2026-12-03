@@ -1,0 +1,248 @@
+import { sql } from 'drizzle-orm'
+import {
+  bigint,
+  boolean,
+  check,
+  date,
+  integer,
+  jsonb,
+  pgEnum,
+  pgTable,
+  primaryKey,
+  smallint,
+  text,
+  timestamp,
+  unique,
+  uniqueIndex,
+} from 'drizzle-orm/pg-core'
+
+const id = () => bigint({ mode: 'number' }).primaryKey().generatedAlwaysAsIdentity()
+const ref = () => bigint({ mode: 'number' })
+const instant = () => timestamp({ withTimezone: true })
+
+export const gameworlds = pgTable('gameworlds', {
+  id: id(),
+  host: text().notNull().unique(),
+  speed: smallint().notNull(),
+  startedOn: date(),
+})
+
+// Villages are referenced by coordinates everywhere, never by a key into this table:
+// the public map export lags the game by up to a day, so a village can be attacked
+// or reinforced before it appears here.
+export const mapVillages = pgTable(
+  'map_villages',
+  {
+    gameworldId: ref()
+      .notNull()
+      .references(() => gameworlds.id, { onDelete: 'cascade' }),
+    x: smallint().notNull(),
+    y: smallint().notNull(),
+    name: text().notNull(),
+    travianPlayerId: integer().notNull(),
+    playerName: text().notNull(),
+    travianAllianceId: integer(),
+    allianceTag: text(),
+    population: integer().notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.gameworldId, t.x, t.y] })],
+)
+
+export const users = pgTable('users', {
+  id: id(),
+  discordUserId: text().notNull().unique(),
+  discordUsername: text().notNull(),
+  createdAt: instant().notNull().defaultNow(),
+})
+
+export const groups = pgTable(
+  'groups',
+  {
+    id: id(),
+    gameworldId: ref()
+      .notNull()
+      .references(() => gameworlds.id, { onDelete: 'cascade' }),
+    name: text().notNull(),
+    discordGuildId: text().notNull(),
+    defChannelId: text(),
+    defLeaderRoleId: text(),
+  },
+  (t) => [unique().on(t.discordGuildId, t.gameworldId)],
+)
+
+const groupId = () =>
+  ref()
+    .notNull()
+    .references(() => groups.id, { onDelete: 'cascade' })
+
+export const membershipRole = pgEnum('membership_role', ['member', 'def_leader', 'admin'])
+
+export const memberships = pgTable(
+  'memberships',
+  {
+    groupId: groupId(),
+    userId: ref()
+      .notNull()
+      .references(() => users.id),
+    role: membershipRole().notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.groupId, t.userId] })],
+)
+
+export const accounts = pgTable(
+  'accounts',
+  {
+    id: id(),
+    groupId: groupId(),
+    travianPlayerId: integer().notNull(),
+    name: text().notNull(),
+  },
+  (t) => [unique().on(t.groupId, t.travianPlayerId)],
+)
+
+export const accountUsers = pgTable(
+  'account_users',
+  {
+    groupId: groupId(),
+    accountId: ref()
+      .notNull()
+      .references(() => accounts.id),
+    userId: ref()
+      .notNull()
+      .references(() => users.id),
+  },
+  (t) => [primaryKey({ columns: [t.accountId, t.userId] })],
+)
+
+export const villages = pgTable(
+  'villages',
+  {
+    id: id(),
+    groupId: groupId(),
+    accountId: ref()
+      .notNull()
+      .references(() => accounts.id),
+    travianVillageId: integer().notNull(),
+    name: text().notNull(),
+    x: smallint().notNull(),
+    y: smallint().notNull(),
+  },
+  (t) => [unique().on(t.accountId, t.travianVillageId)],
+)
+
+export const captures = pgTable('captures', {
+  id: id(),
+  groupId: groupId(),
+  accountId: ref()
+    .notNull()
+    .references(() => accounts.id),
+  userId: ref()
+    .notNull()
+    .references(() => users.id),
+  pageType: text().notNull(),
+  parserVersion: text().notNull(),
+  payload: jsonb().notNull(),
+  capturedAt: instant().notNull().defaultNow(),
+})
+
+export const defCallStatus = pgEnum('def_call_status', [
+  'draft',
+  'open',
+  'filled',
+  'landed',
+  'cancelled',
+])
+
+export const defCalls = pgTable('def_calls', {
+  id: id(),
+  groupId: groupId(),
+  targetX: smallint().notNull(),
+  targetY: smallint().notNull(),
+  landingAt: instant().notNull(),
+  upkeepNeeded: integer(),
+  note: text(),
+  status: defCallStatus().notNull().default('draft'),
+  discordMessageId: text(),
+  createdByUserId: ref().references(() => users.id),
+  createdAt: instant().notNull().defaultNow(),
+})
+
+export const incomingAttacks = pgTable(
+  'incoming_attacks',
+  {
+    id: id(),
+    groupId: groupId(),
+    defCallId: ref()
+      .notNull()
+      .references(() => defCalls.id),
+    targetX: smallint().notNull(),
+    targetY: smallint().notNull(),
+    originX: smallint().notNull(),
+    originY: smallint().notNull(),
+    landingAt: instant().notNull(),
+    // Several waves from one village can land on the same second, and the game
+    // gives them no id. The position among otherwise identical rows tells them apart.
+    wave: smallint().notNull(),
+    firstSeenAt: instant().notNull().defaultNow(),
+  },
+  (t) => [
+    unique('incoming_attacks_dedup').on(
+      t.groupId,
+      t.targetX,
+      t.targetY,
+      t.originX,
+      t.originY,
+      t.landingAt,
+      t.wave,
+    ),
+  ],
+)
+
+export const pledgeResponse = pgEnum('pledge_response', ['sending', 'cant_help'])
+
+export const pledges = pgTable(
+  'pledges',
+  {
+    groupId: groupId(),
+    defCallId: ref()
+      .notNull()
+      .references(() => defCalls.id),
+    userId: ref()
+      .notNull()
+      .references(() => users.id),
+    response: pledgeResponse().notNull(),
+    createdAt: instant().notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.defCallId, t.userId] })],
+)
+
+export const reinforcements = pgTable(
+  'reinforcements',
+  {
+    id: id(),
+    groupId: groupId(),
+    defCallId: ref().references(() => defCalls.id),
+    userId: ref()
+      .notNull()
+      .references(() => users.id),
+    accountId: ref().references(() => accounts.id),
+    originX: smallint(),
+    originY: smallint(),
+    destinationX: smallint().notNull(),
+    destinationY: smallint().notNull(),
+    arrivalAt: instant(),
+    units: jsonb().$type<Record<string, number>>().notNull(),
+    upkeep: integer().notNull(),
+    verified: boolean().notNull(),
+    wave: smallint().notNull().default(0),
+  },
+  (t) => [
+    check(
+      'verified_is_complete',
+      sql`not ${t.verified} or (${t.accountId} is not null and ${t.originX} is not null and ${t.originY} is not null and ${t.arrivalAt} is not null)`,
+    ),
+    uniqueIndex('reinforcements_dedup')
+      .on(t.groupId, t.originX, t.originY, t.destinationX, t.destinationY, t.arrivalAt, t.wave)
+      .where(sql`${t.verified}`),
+  ],
+)

@@ -1,0 +1,1 @@
+ALTER TABLE "users" ADD COLUMN "can_create_groups" boolean DEFAULT false NOT NULL;

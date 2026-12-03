@@ -79,6 +79,8 @@ Groups and membership follow these rules:
 
 - One Discord server can hold several groups, one per gameworld. Each has its own def channel and def leader role.
 - A user who is in a group's Discord server is a member of that group. Their role comes from Discord: Manage Server gives admin, the group's def leader role gives def leader, anyone else is a member. A group without a def leader role treats every member as a def leader.
+- Anyone can sign in. Creating a group needs a right that the owner of the installation grants to a user, plus Manage Server on the Discord server. Taking the right away leaves existing groups working.
+- The bot does nothing in a Discord server that has no group.
 - A user belongs to at most one group per gameworld. If two of their Discord servers have a group on the same gameworld, they stay in the one they joined first, so one alliance's data never reaches another.
 - A capture goes to the group the user belongs to on the gameworld of the captured page.
 
@@ -162,6 +164,7 @@ Discord bot:
 Web UI:
 
 - Onboarding: sign in with Discord, install the extension, see it connect.
+- An owner-only page for granting and removing the right to create groups.
 - Group creation: an admin adds the bot to their Discord server, then picks that server, the gameworld, the def channel and, optionally, a def leader role.
 - A list of drafts and open calls, and a page per call showing who sent what.
 - A form to create a call by hand from coordinates, landing time and amount.

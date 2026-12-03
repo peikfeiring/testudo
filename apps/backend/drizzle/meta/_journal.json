@@ -50,6 +50,13 @@
       "when": 1796297489562,
       "tag": "0006_memberships_synced_at",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1796298919144,
+      "tag": "0007_can_create_groups",
+      "breakpoints": true
     }
   ]
 }

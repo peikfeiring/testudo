@@ -13,6 +13,9 @@ type SessionUser = NonNullable<Awaited<ReturnType<typeof sessionUser>>>
 const canManage = async (guildId: string, user: SessionUser) =>
   (await guildMember(guildId, user.discordUserId))?.canManage ?? false
 
+const NO_RIGHT = 'You do not have the right to create groups. Ask the owner of this Testudo.'
+const NOT_MANAGER = 'You need the Manage Server permission on that Discord server.'
+
 export const groupRoutes = new Hono<{ Variables: { user: SessionUser } }>()
   .use(async (c, next) => {
     const user = await sessionUser(c)
@@ -39,6 +42,7 @@ export const groupRoutes = new Hono<{ Variables: { user: SessionUser } }>()
   })
   .get('/discord/guilds', async (c) => {
     const user = c.get('user')
+    if (!user.canCreateGroups) return c.json({ error: NO_RIGHT }, 403)
     const manageable = []
     for (const guild of botGuilds()) {
       if (await canManage(guild.id, user)) manageable.push(guild)
@@ -47,11 +51,14 @@ export const groupRoutes = new Hono<{ Variables: { user: SessionUser } }>()
   })
   .get('/discord/guilds/:guildId/options', async (c) => {
     const guildId = c.req.param('guildId')
-    if (!(await canManage(guildId, c.get('user')))) return c.json({ error: 'forbidden' }, 403)
+    const user = c.get('user')
+    if (!user.canCreateGroups) return c.json({ error: NO_RIGHT }, 403)
+    if (!(await canManage(guildId, user))) return c.json({ error: NOT_MANAGER }, 403)
     return c.json(guildOptions(guildId))
   })
   .post('/groups', async (c) => {
     const user = c.get('user')
+    if (!user.canCreateGroups) return c.json({ error: NO_RIGHT }, 403)
     const body = (await c.req.json().catch(() => null)) as Record<string, unknown> | null
     const text = (key: string) => {
       const value = body?.[key]
@@ -73,7 +80,7 @@ export const groupRoutes = new Hono<{ Variables: { user: SessionUser } }>()
         400,
       )
     }
-    if (!(await canManage(guildId, user))) return c.json({ error: 'forbidden' }, 403)
+    if (!(await canManage(guildId, user))) return c.json({ error: NOT_MANAGER }, 403)
     const options = guildOptions(guildId)
     const roleIsKnown =
       defLeaderRoleId === null || options?.roles.some((role) => role.id === defLeaderRoleId)

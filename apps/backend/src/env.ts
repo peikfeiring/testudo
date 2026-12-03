@@ -15,4 +15,5 @@ export const env = {
   discordClientId: required('DISCORD_CLIENT_ID'),
   discordClientSecret: required('DISCORD_CLIENT_SECRET'),
   discordBotToken: process.env.DISCORD_BOT_TOKEN,
+  ownerDiscordUserId: process.env.OWNER_DISCORD_USER_ID,
 }

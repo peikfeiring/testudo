@@ -65,6 +65,10 @@ const myGroups = async (user: { id: string }) =>
 
 beforeAll(async () => {
   for (const user of [admin, leader, plain]) sessions[user.id] = await signIn(user)
+  await db
+    .update(users)
+    .set({ canCreateGroups: true })
+    .where(inArray(users.discordUserId, [admin.id, plain.id]))
 })
 
 beforeEach(() => {
@@ -98,6 +102,14 @@ test('offers only the Discord servers the user can manage', async () => {
   expect(forPlain.guilds).toEqual([])
   expect((await get(`/api/discord/guilds/${ALPHA}/options`, plain)).status).toBe(403)
   expect((await get(`/api/discord/guilds/${ALPHA}/options`, admin)).status).toBe(200)
+})
+
+test('managing a Discord server is not enough without the right to create groups', async () => {
+  join(ALPHA, leader, { canManage: true })
+  const res = await createGroup(leader, ALPHA, world(1))
+  expect(res.status).toBe(403)
+  expect(((await res.json()) as { error: string }).error).toContain('right to create groups')
+  expect((await get('/api/discord/guilds', leader)).status).toBe(403)
 })
 
 test('a member without the manage permission cannot create a group', async () => {

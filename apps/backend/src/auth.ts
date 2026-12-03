@@ -23,6 +23,7 @@ export async function sessionUser(c: Context) {
       id: users.id,
       discordUserId: users.discordUserId,
       discordUsername: users.discordUsername,
+      canCreateGroups: users.canCreateGroups,
     })
     .from(sessions)
     .innerJoin(users, eq(users.id, sessions.userId))

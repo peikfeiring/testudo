@@ -8,6 +8,6 @@ process.env.DATABASE_URL = url.toString()
 export default defineConfig({
   test: {
     globalSetup: './src/test/create-database.ts',
-    env: { DATABASE_URL: url.toString() },
+    env: { DATABASE_URL: url.toString(), OWNER_DISCORD_USER_ID: 'owner-in-tests' },
   },
 })

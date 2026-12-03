@@ -1,5 +1,5 @@
 import type { DefCall } from '@testudo/protocol'
-import { eq } from 'drizzle-orm'
+import { and, eq, inArray } from 'drizzle-orm'
 import { afterAll, beforeAll, beforeEach, expect, test, vi } from 'vitest'
 import { app } from './app.ts'
 import type { CallMessage } from './call-message.ts'
@@ -140,7 +140,7 @@ const description = (message: CallMessage) => message.embeds[0]!.description
 
 test('a new call is posted in the group\'s def channel, and every change edits that message', async () => {
   const call = await created(caller)
-  expect(discord.sendCallMessage).toHaveBeenCalledExactlyOnceWith('c', expect.anything(), 'Hold (10|-20)')
+  expect(discord.sendCallMessage).toHaveBeenCalledExactlyOnceWith('c', expect.anything(), 'Hold (10|-20)', [])
   expect(description(discord.sendCallMessage.mock.calls[0]![1])).toContain('**0 of 5,000**')
   expect(discord.editCallMessage).not.toHaveBeenCalled()
 
@@ -155,6 +155,79 @@ test('a new call is posted in the group\'s def channel, and every change edits t
   await request(caller, 'POST', `/${call.id}/cancel`)
   expect(discord.editCallMessage.mock.lastCall![2].embeds[0].title).toBe('Cancelled: Hold (10|-20)')
   expect(discord.sendCallMessage).toHaveBeenCalledOnce()
+})
+
+test('a new call pings the defenders with a village nearby, nearest first, and nobody who knows already', async () => {
+  const everyoneBut = (...left: { id: string }[]) => everyone.filter((user) => !left.includes(user))
+  const plays = async (user: { id: string }, playerId: number, ...spots: [number, number][]) => {
+    const [row] = await db.select().from(users).where(eq(users.discordUserId, user.id))
+    const [account] = await db
+      .insert(accounts)
+      .values({ groupId, travianPlayerId: playerId, name: user.id })
+      .returning()
+    await db.insert(accountUsers).values({ groupId, accountId: account!.id, userId: row!.id })
+    await db.insert(villages).values(
+      spots.map(([x, y], n) => ({
+        groupId,
+        accountId: account!.id,
+        travianVillageId: playerId * 10 + n,
+        name: 'v',
+        x,
+        y,
+      })),
+    )
+    return account!.id
+  }
+  // The target is at (10|-20). The sender is 5 fields away, the leader 30, the caller 1.
+  const added = [
+    await plays(sender, 5001, [13, -24], [200, 200]),
+    await plays(leader, 5002, [40, -20]),
+    await plays(caller, 5003, [10, -21]),
+  ]
+  for (const user of everyoneBut(outsider)) await openCalls(user)
+  const mark = (defender: boolean, ...marked: { id: string }[]) =>
+    db
+      .update(memberships)
+      .set({ defender })
+      .where(
+        and(
+          eq(memberships.groupId, groupId),
+          inArray(
+            memberships.userId,
+            db
+              .select({ id: users.id })
+              .from(users)
+              .where(inArray(users.discordUserId, marked.map((user) => user.id))),
+          ),
+        ),
+      )
+  const pinged = async (pingDistance: number) => {
+    await db.update(groups).set({ pingDistance }).where(eq(groups.id, groupId))
+    discord.sendCallMessage.mockClear()
+    const call = await created(caller)
+    await request(caller, 'POST', `/${call.id}/cancel`)
+    return discord.sendCallMessage.mock.lastCall![3]
+  }
+
+  await mark(true, ...everyoneBut(outsider))
+  expect(await pinged(10)).toEqual([sender.id])
+  expect(await pinged(30)).toEqual([sender.id, leader.id])
+  await mark(false, sender)
+  expect(await pinged(30)).toEqual([leader.id])
+
+  await mark(false, ...everyoneBut(outsider))
+  await db.update(groups).set({ pingDistance: 30 }).where(eq(groups.id, groupId))
+  await db.delete(villages).where(inArray(villages.accountId, added))
+  await db.delete(accountUsers).where(inArray(accountUsers.accountId, added))
+  await db.delete(accounts).where(inArray(accounts.id, added))
+})
+
+test('the message of an open call stays in the channel it was posted in', async () => {
+  const call = await created(caller)
+  await db.update(groups).set({ defChannelId: 'elsewhere' }).where(eq(groups.id, groupId))
+  await request(sender, 'POST', `/${call.id}/sent`, { upkeep: 1200 })
+  expect(discord.editCallMessage).toHaveBeenLastCalledWith('c', 'message-1', expect.anything())
+  await db.update(groups).set({ defChannelId: 'c' }).where(eq(groups.id, groupId))
 })
 
 test('a call is made even when Discord cannot be reached, and is then left out of Discord', async () => {

@@ -20,7 +20,16 @@ const ids: Record<string, number> = {}
 let worldId: number
 let groupId: number
 
+// The bot sees the group's server, which has two text channels.
+const channels = [
+  { id: 'c', name: 'def' },
+  { id: 'c2', name: 'war-room' },
+]
+const discord = vi.hoisted(() => ({ botSeesServer: true }))
+
 vi.mock('./discord.ts', () => ({
+  guildOptions: (guildId: string) =>
+    guildId === GUILD && discord.botSeesServer ? { channels } : null,
   guildMember: async (guildId: string, userId: string) =>
     guildId === GUILD && !userId.startsWith('outsider')
       ? { canManage: userId.startsWith('admin') }
@@ -73,10 +82,13 @@ test('an admin sees the people in the group with their role from Discord', async
   expect((await (await settings(admin)).json()) as GroupSettings).toEqual({
     allianceId: null,
     alliances: [],
+    defChannelId: 'c',
+    pingDistance: 30,
+    channels,
     people: [
-      { userId: ids[admin.id], name: admin.username, discordRole: 'admin', givenRole: null },
-      { userId: ids[secondAdmin.id], name: secondAdmin.username, discordRole: 'admin', givenRole: null },
-      { userId: ids[plain.id], name: plain.username, discordRole: 'member', givenRole: null },
+      { userId: ids[admin.id], name: admin.username, discordRole: 'admin', givenRole: null, defender: false },
+      { userId: ids[secondAdmin.id], name: secondAdmin.username, discordRole: 'admin', givenRole: null, defender: false },
+      { userId: ids[plain.id], name: plain.username, discordRole: 'member', givenRole: null, defender: false },
     ],
   })
 })
@@ -103,6 +115,75 @@ test('an admin is offered the alliances on the map, and sees which one the group
       { id: 7, tag: 'WALL', players: 2 },
     ],
   })
+})
+
+test('an admin moves def calls to another channel and sets how near a defender must be to be pinged', async () => {
+  const change = (user: { id: string }, body: unknown) =>
+    app.request(`/api/groups/${groupId}/def-calls`, {
+      method: 'PUT',
+      headers: { ...as(user), 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+    })
+  const saved = async () => {
+    const { defChannelId, pingDistance } = (await (await settings(admin)).json()) as GroupSettings
+    return { defChannelId, pingDistance }
+  }
+
+  expect((await change(admin, { defChannelId: 'c2', pingDistance: 12 })).status).toBe(204)
+  expect(await saved()).toEqual({ defChannelId: 'c2', pingDistance: 12 })
+
+  expect((await change(plain, { defChannelId: 'c', pingDistance: 30 })).status).toBe(403)
+  expect((await change(outsider, { defChannelId: 'c', pingDistance: 30 })).status).toBe(403)
+  for (const unknown of [
+    { defChannelId: 'not-a-channel', pingDistance: 30 },
+    { defChannelId: 'c', pingDistance: 0 },
+    { defChannelId: 'c', pingDistance: 601 },
+    { defChannelId: 'c', pingDistance: 2.5 },
+    { defChannelId: 'c', pingDistance: '30' },
+    { defChannelId: 'c' },
+    { pingDistance: 30 },
+    null,
+  ]) {
+    expect((await change(admin, unknown)).status).toBe(400)
+  }
+  expect(await saved()).toEqual({ defChannelId: 'c2', pingDistance: 12 })
+
+  // While the bot cannot see the server, the distance can still change but the channel cannot.
+  discord.botSeesServer = false
+  expect(((await (await settings(admin)).json()) as GroupSettings).channels).toBeNull()
+  expect((await change(admin, { defChannelId: 'c', pingDistance: 30 })).status).toBe(400)
+  expect((await change(admin, { defChannelId: 'c2', pingDistance: 30 })).status).toBe(204)
+  discord.botSeesServer = true
+
+  expect((await change(admin, { defChannelId: 'c', pingDistance: 30 })).status).toBe(204)
+  expect(await saved()).toEqual({ defChannelId: 'c', pingDistance: 30 })
+})
+
+test('an admin marks who is a defender, themself included', async () => {
+  const mark = (by: { id: string }, who: { id: string } | number, defender: unknown) =>
+    app.request(`/api/groups/${groupId}/people/${typeof who === 'number' ? who : ids[who.id]}/defender`, {
+      method: 'PUT',
+      headers: { ...as(by), 'content-type': 'application/json' },
+      body: JSON.stringify({ defender }),
+    })
+  const defenders = async () =>
+    ((await (await settings(admin)).json()) as GroupSettings).people
+      .filter((person) => person.defender)
+      .map((person) => person.name)
+
+  expect((await mark(admin, plain, true)).status).toBe(204)
+  expect((await mark(admin, admin, true)).status).toBe(204)
+  expect(await defenders()).toEqual([admin.username, plain.username])
+
+  expect((await mark(plain, plain, false)).status).toBe(403)
+  expect((await mark(admin, outsider, true)).status).toBe(404)
+  expect((await mark(admin, 999999999, true)).status).toBe(404)
+  expect((await mark(admin, plain, 'yes')).status).toBe(400)
+  expect(await defenders()).toEqual([admin.username, plain.username])
+
+  expect((await mark(admin, plain, false)).status).toBe(204)
+  expect((await mark(admin, admin, false)).status).toBe(204)
+  expect(await defenders()).toEqual([])
 })
 
 test('only an admin of the group sees its settings', async () => {

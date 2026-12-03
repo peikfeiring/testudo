@@ -1,0 +1,16 @@
+{
+  "name": "@testudo/e2e",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "e2e": "pnpm --filter @testudo/extension build && node --env-file=../apps/backend/.env node_modules/@playwright/test/cli.js test",
+    "typecheck": "tsc"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.2",
+    "@types/node": "^26.6.11",
+    "@types/pg": "^8.23.1",
+    "pg": "^8.23.1",
+    "typescript": "^7.0.2"
+  }
+}

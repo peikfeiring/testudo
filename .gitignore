@@ -3,3 +3,5 @@ dist
 .output
 .wxt
 .env
+
+test-results

@@ -1,5 +1,5 @@
 import type { DefCall, GroupStatus } from '@testudo/protocol'
-import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useState } from 'react'
 import { amount, coordinates, Countdown, Progress, Wall } from './callParts.tsx'
 import { Shields } from './Formation.tsx'
 import { ROLE_LABEL, type Conflict, type Group } from './Groups.tsx'
@@ -23,47 +23,25 @@ export function Dashboard({
   const [calls, setCalls] = useState<DefCall[] | null>(null)
   const [status, setStatus] = useState<GroupStatus | null>(null)
 
-  const [choosing, setChoosing] = useState(false)
-
-  const loadStatus = useCallback(
-    () =>
-      fetch(`/api/groups/${group.id}/status`)
-        .then((res) => (res.ok ? res.json() : null))
-        .then((body) => body && setStatus(body)),
-    [group.id],
-  )
   useEffect(() => {
     setCalls(null)
     setStatus(null)
-    setChoosing(false)
     const load = () => {
       void fetch(`/api/calls?group=${group.id}`)
         .then((res) => (res.ok ? res.json() : null))
         .then((body) => body && setCalls(body.calls))
-      void loadStatus()
+      void fetch(`/api/groups/${group.id}/status`)
+        .then((res) => (res.ok ? res.json() : null))
+        .then((body) => body && setStatus(body))
     }
     load()
     const timer = setInterval(load, REFRESH_MS)
     return () => clearInterval(timer)
-  }, [group.id, loadStatus])
-
-  async function chooseAlliance(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    const chosen = new FormData(event.currentTarget).get('allianceId')
-    const res = await fetch(`/api/groups/${group.id}/alliance`, {
-      method: 'PUT',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ allianceId: chosen ? Number(chosen) : null }),
-    })
-    if (!res.ok) return
-    await loadStatus()
-    setChoosing(false)
-  }
+  }, [group.id])
 
   const checks = status ? readiness(extensionConnected, status.mine, Date.now()) : []
   const inPlace = checks.filter((check) => check.locked).length
   const alliance = status?.alliance
-  const alliances = status?.alliances
 
   return (
     <>
@@ -166,7 +144,7 @@ export function Dashboard({
                 <dd>{amount(status.members)}</dd>
               </div>
             </dl>
-            {alliance && !choosing && (
+            {alliance ? (
               <p className="coverage">
                 <Wall solid={alliance.syncedPlayers} of={alliance.players} />
                 <span>
@@ -174,51 +152,19 @@ export function Dashboard({
                   {plural(alliance.villages, 'village')} and a population of{' '}
                   {amount(alliance.population)}.
                 </span>
-                {alliances && (
-                  <button className="button-quiet button-small" onClick={() => setChoosing(true)}>
-                    Change alliance
-                  </button>
-                )}
               </p>
-            )}
-            {alliances && (choosing || !alliance) && (
-              <form className="alliance-form" onSubmit={chooseAlliance}>
-                {alliances.length === 0 ? (
-                  <p className="field-hint">
-                    The map of this gameworld is not imported yet, so there is no alliance to choose.
-                    It takes a minute after a group is created.
-                  </p>
-                ) : (
-                  <>
-                    <label className="field field-last">
-                      <span className="field-label">Alliance of this group</span>
-                      <select name="allianceId" defaultValue={alliance?.id ?? ''}>
-                        <option value="">None</option>
-                        {alliances.map((option) => (
-                          <option key={option.id} value={option.id}>
-                            {option.tag} · {plural(option.players, 'player')}
-                          </option>
-                        ))}
-                      </select>
-                      <span className="field-hint">
-                        Testudo then counts how many of the alliance's players are in Testudo.
-                      </span>
-                    </label>
-                    <div className="form-actions">
-                      <button className="button button-small">Save alliance</button>
-                      {choosing && (
-                        <button
-                          className="button-quiet button-small"
-                          type="button"
-                          onClick={() => setChoosing(false)}
-                        >
-                          Cancel
-                        </button>
-                      )}
-                    </div>
-                  </>
-                )}
-              </form>
+            ) : (
+              group.role === 'admin' && (
+                <p className="coverage">
+                  <span>
+                    This group is not linked to its alliance yet.{' '}
+                    <Link className="link" to={`/groups/${group.id}/settings`}>
+                      Choose the alliance
+                    </Link>{' '}
+                    to see how many of its players are in Testudo.
+                  </span>
+                </p>
+              )
             )}
             {status.accounts.length === 0 ? (
               <p className="empty card-results">

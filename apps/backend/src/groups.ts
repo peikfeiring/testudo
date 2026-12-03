@@ -153,7 +153,6 @@ export const groupRoutes = new Hono<{ Variables: { user: SessionUser } }>()
             syncedPlayers: onMap.filter((player) => player.allianceId === group.allianceId).length,
           }
         : null,
-      alliances: group.role === 'admin' ? await alliancesOn(group.gameworldId) : undefined,
       mine: mine.map(({ account, villagesCapturedAt }) => ({
         account,
         captures: { villages: villagesCapturedAt?.toISOString() ?? null },
@@ -193,7 +192,11 @@ export const groupRoutes = new Hono<{ Variables: { user: SessionUser } }>()
       .innerJoin(users, eq(users.id, memberships.userId))
       .where(eq(memberships.groupId, group.id))
       .orderBy(users.discordUsername, users.id)
-    return c.json({ people } as GroupSettings)
+    return c.json({
+      allianceId: group.allianceId,
+      alliances: await alliancesOn(group.gameworldId),
+      people,
+    } as GroupSettings)
   })
   .put('/groups/:groupId/people/:userId/role', async (c) => {
     const group = await groupOf(c.get('user').id, Number(c.req.param('groupId')))

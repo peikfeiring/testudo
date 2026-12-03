@@ -121,7 +121,7 @@ export function App() {
     go(`/groups/${id}`)
   }
 
-  // A new group opens on its dashboard, where its admin chooses the alliance.
+  // A new group opens on its dashboard, which sends its admin on to choose the alliance.
   async function groupsChanged(createdGroupId?: number) {
     await loadGroups()
     if (createdGroupId !== undefined) chooseGroup(String(createdGroupId))

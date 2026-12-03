@@ -343,15 +343,6 @@ body {
   font-weight: 500;
 }
 
-.alliance-form {
-  max-width: 28rem;
-  padding: 0 1.5rem 1.25rem;
-}
-
-.alliance-form .form-actions {
-  margin-top: 0.875rem;
-}
-
 .coverage {
   display: flex;
   flex-wrap: wrap;

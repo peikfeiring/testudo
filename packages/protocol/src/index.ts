@@ -40,6 +40,10 @@ export type Role = 'member' | 'def_leader' | 'admin'
 
 // What a group's admins see on its settings page.
 export type GroupSettings = {
+  // The Travian alliance the group is linked to, and those on the gameworld's map
+  // to choose from.
+  allianceId: number | null
+  alliances: { id: number; tag: string; players: number }[]
   // Everyone in the group who has signed in or answered a call.
   people: {
     userId: number
@@ -67,8 +71,6 @@ export type GroupStatus = {
     // Players of the alliance whose account is synced.
     syncedPlayers: number
   } | null
-  // Present for admins: the alliances on the gameworld's map, to choose from.
-  alliances?: { id: number; tag: string; players: number }[]
   // The accounts the asking user plays in this group, with when the extension last
   // read each kind of thing from the game for it. Null: never.
   mine: { account: string; captures: Record<CaptureKind, string | null> }[]

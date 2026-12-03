@@ -11,3 +11,27 @@ export type Capture = { gameworld: string; ownPlayer: OwnPlayer }
 export type IngestResult =
   | { synced: true; group: string; account: string }
   | { synced: false; reason: 'no_group' | 'account_not_on_map' }
+
+// A def call as the web UI and the Discord message show it.
+export type DefCall = {
+  id: number
+  groupId: number
+  status: 'draft' | 'open' | 'landed' | 'cancelled'
+  x: number
+  y: number
+  // From the map import, so null for a village founded since the last one.
+  village: { name: string; player: string } | null
+  landingAt: string
+  upkeepNeeded: number | null
+  upkeepSent: { verified: number; unverified: number }
+  note: string | null
+  createdBy: string | null
+  reinforcements: {
+    id: number
+    userId: number
+    sender: string
+    upkeep: number
+    verified: boolean
+  }[]
+  pledges: { userId: number; user: string; response: 'sending' | 'cant_help' }[]
+}

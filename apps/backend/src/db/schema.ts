@@ -185,19 +185,29 @@ export const captures = pgTable('captures', {
 // from its reinforcements and never stored, so the two cannot disagree.
 export const defCallStatus = pgEnum('def_call_status', ['draft', 'open', 'landed', 'cancelled'])
 
-export const defCalls = pgTable('def_calls', {
-  id: id(),
-  groupId: groupId(),
-  targetX: smallint().notNull(),
-  targetY: smallint().notNull(),
-  landingAt: instant().notNull(),
-  upkeepNeeded: integer(),
-  note: text(),
-  status: defCallStatus().notNull().default('draft'),
-  discordMessageId: text(),
-  createdByUserId: ref().references(() => users.id),
-  createdAt: instant().notNull().defaultNow(),
-})
+export const defCalls = pgTable(
+  'def_calls',
+  {
+    id: id(),
+    groupId: groupId(),
+    targetX: smallint().notNull(),
+    targetY: smallint().notNull(),
+    landingAt: instant().notNull(),
+    upkeepNeeded: integer(),
+    note: text(),
+    status: defCallStatus().notNull().default('draft'),
+    discordMessageId: text(),
+    createdByUserId: ref().references(() => users.id),
+    createdAt: instant().notNull().defaultNow(),
+  },
+  (t) => [
+    // Sent troops are matched to a call by the village they are going to, so a
+    // village has at most one call in progress.
+    uniqueIndex('def_calls_one_in_progress_per_target')
+      .on(t.groupId, t.targetX, t.targetY)
+      .where(sql`${t.status} in ('draft', 'open')`),
+  ],
+)
 
 export const incomingAttacks = pgTable(
   'incoming_attacks',

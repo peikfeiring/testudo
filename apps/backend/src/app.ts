@@ -2,6 +2,7 @@ import { serveStatic } from '@hono/node-server/serve-static'
 import { Hono } from 'hono'
 import { admin } from './admin.ts'
 import { auth, sessionUser } from './auth.ts'
+import { calls } from './calls.ts'
 import { env } from './env.ts'
 import { extension } from './extension.ts'
 import { groupRoutes } from './groups.ts'
@@ -13,6 +14,7 @@ export const app = new Hono()
   .route('/api/admin', admin)
   .route('/api/extension', extension)
   .route('/api/ingest', ingest)
+  .route('/api/calls', calls)
   .route('/api', groupRoutes)
   .get('/api/me', async (c) => {
     const user = await sessionUser(c)

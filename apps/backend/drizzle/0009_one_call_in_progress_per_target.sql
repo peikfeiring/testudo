@@ -1,0 +1,1 @@
+CREATE UNIQUE INDEX "def_calls_one_in_progress_per_target" ON "def_calls" USING btree ("group_id","target_x","target_y") WHERE "def_calls"."status" in ('draft', 'open');

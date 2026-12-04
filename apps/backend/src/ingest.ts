@@ -18,6 +18,7 @@ import { syncMembershipsIfStale } from './memberships.ts'
 
 const MAX_VILLAGES = 500
 const MAX_NAME = 100
+const MAX_ATTACKS = 10_000
 
 const isInt = (value: unknown): value is number => Number.isInteger(value)
 const isName = (value: unknown): value is string =>
@@ -34,6 +35,10 @@ function readCapture(body: unknown): Capture | null {
   for (const village of own.villages) {
     if (!isInt(village?.id) || !isInt(village.x) || !isInt(village.y)) return null
     if (typeof village.name !== 'string' || village.name.length > MAX_NAME) return null
+    const attacks = village.incomingAttacks
+    if (attacks !== undefined && (!isInt(attacks) || attacks < 0 || attacks > MAX_ATTACKS)) {
+      return null
+    }
   }
   return capture as Capture
 }
@@ -138,13 +143,19 @@ export const ingest = new Hono()
       ),
     )
     for (const village of ownPlayer.villages) {
-      const { name, x, y } = village
+      const { name, x, y, incomingAttacks } = village
+      // An older extension reads no attack count, and must not wipe one that a
+      // newer extension of the same account has just stored.
+      const read =
+        incomingAttacks === undefined
+          ? { name, x, y }
+          : { name, x, y, incomingAttacks, attacksReadAt: new Date() }
       await tx
         .insert(villages)
-        .values({ groupId: group.id, accountId, travianVillageId: village.id, name, x, y })
+        .values({ groupId: group.id, accountId, travianVillageId: village.id, ...read })
         .onConflictDoUpdate({
           target: [villages.accountId, villages.travianVillageId],
-          set: { name, x, y },
+          set: read,
         })
     }
   })

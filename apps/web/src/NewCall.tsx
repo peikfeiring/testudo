@@ -30,7 +30,19 @@ export function NewCall({ group }: { group: Group }) {
       .then((body) => {
         const villages: Village[] = body?.villages ?? []
         setMine(villages)
-        setChoice(villages.length === 0 ? BY_COORDINATES : villages.length === 1 ? '0' : '')
+        // The dashboard links here with the coordinates of a village under attack.
+        const asked = new URLSearchParams(location.search)
+        const [askedX, askedY] = [asked.get('x'), asked.get('y')]
+        if (askedX === null || askedY === null) {
+          return setChoice(villages.length === 0 ? BY_COORDINATES : villages.length === 1 ? '0' : '')
+        }
+        const own = villages.findIndex(
+          (village) => String(village.x) === askedX && String(village.y) === askedY,
+        )
+        if (own !== -1) return setChoice(String(own))
+        setX(askedX)
+        setY(askedY)
+        setChoice(BY_COORDINATES)
       })
   }, [groupId])
 

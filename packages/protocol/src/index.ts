@@ -103,6 +103,18 @@ export type GroupStatus = {
       syncedPlayers: number
     } | null
   }
+  // Villages of the group that had attacks on their way when the extension last
+  // read them, if that was within the last day. callId is the call in progress for
+  // the village, if there is one.
+  underAttack: {
+    village: string
+    x: number
+    y: number
+    account: string
+    attacks: number
+    readAt: string
+    callId: number | null
+  }[]
   // The accounts the asking user plays in this group, with when the extension last
   // read each kind of thing from the game for it. Null: never.
   mine: { account: string; captures: Record<CaptureKind, string | null> }[]

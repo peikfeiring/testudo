@@ -176,6 +176,11 @@ export const villages = pgTable(
     name: text().notNull(),
     x: smallint().notNull(),
     y: smallint().notNull(),
+    // How many attacks were on their way to the village when the extension last
+    // read that, and when it did. An attack that has landed stays counted until
+    // the player's next page view, so the count means nothing without its age.
+    incomingAttacks: smallint().notNull().default(0),
+    attacksReadAt: instant(),
   },
   (t) => [unique().on(t.accountId, t.travianVillageId)],
 )

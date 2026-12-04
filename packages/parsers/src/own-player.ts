@@ -3,10 +3,13 @@ export type OwnPlayer = {
   tribeId: number
   isSitter: boolean
   activeVillageId: number
-  villages: { id: number; name: string; x: number; y: number }[]
+  // incomingAttacks is the number of attacks on their way to the village, as the
+  // village list in the game's sidebar counts them. An extension from before the
+  // count was read sends none.
+  villages: { id: number; name: string; x: number; y: number; incomingAttacks?: number }[]
 }
 
-type Village = { id: number; name: string; x: number; y: number }
+type Village = { id: number; name: string; x: number; y: number; incomingAttacksAmount?: number }
 type ViewData = {
   ownPlayer?: {
     name: string
@@ -37,7 +40,13 @@ export function parseOwnPlayer(document: Document): OwnPlayer | null {
       activeVillageId: own.village.id,
       villages: own.villageList
         .flatMap((entry) => ('villages' in entry ? entry.villages : [entry]))
-        .map(({ id, name, x, y }) => ({ id, name, x, y })),
+        .map(({ id, name, x, y, incomingAttacksAmount }) => ({
+          id,
+          name,
+          x,
+          y,
+          incomingAttacks: incomingAttacksAmount,
+        })),
     }
   }
   return null

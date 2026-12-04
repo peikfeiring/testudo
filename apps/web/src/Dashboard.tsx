@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import { amount, coordinates, Countdown, Progress, Wall } from './callParts.tsx'
 import { Shields } from './Formation.tsx'
 import { ROLE_LABEL, type Conflict, type Group } from './Groups.tsx'
-import { readiness } from './readiness.ts'
+import { readiness, span } from './readiness.ts'
 import { Link } from './route.tsx'
 
 const REFRESH_MS = 10_000
@@ -87,6 +87,45 @@ export function Dashboard({
           on the same gameworld.
         </p>
       ))}
+
+      {status && status.underAttack.length > 0 && (
+        <section className="section">
+          <h2 className="section-title">Villages under attack</h2>
+          <p className="section-hint">
+            As the game showed it when each player last had it open. An attack that has landed
+            stays listed until that player opens the game again.
+          </p>
+          <div className="card">
+            <ul className="rows">
+              {status.underAttack.map((attacked) => (
+                <li key={coordinates(attacked)} className="row row-centered">
+                  <span className="row-name">
+                    {attacked.village} {coordinates(attacked)}
+                  </span>
+                  <span className="row-meta">
+                    {attacked.account}, read {span(Date.now() - Date.parse(attacked.readAt))} ago
+                  </span>
+                  <span className="tag" data-alarm="true">
+                    {plural(attacked.attacks, 'attack')}
+                  </span>
+                  {attacked.callId === null ? (
+                    <Link
+                      className="button button-small"
+                      to={`/groups/${group.id}/call?x=${attacked.x}&y=${attacked.y}`}
+                    >
+                      Call for defense
+                    </Link>
+                  ) : (
+                    <Link className="link" to={`/calls/${attacked.callId}`}>
+                      Open call
+                    </Link>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </div>
+        </section>
+      )}
 
       <section className="section">
         <div className="section-head">

@@ -1,12 +1,13 @@
 import { gameworldFromUrl } from '@testudo/parsers'
 import type { GroupSettings, GroupStatus } from '@testudo/protocol'
-import { and, count, countDistinct, eq, gt, inArray, max, sum } from 'drizzle-orm'
+import { and, count, countDistinct, desc, eq, gt, inArray, max, sum } from 'drizzle-orm'
 import { Hono } from 'hono'
 import { sessionUser } from './auth.ts'
 import { db } from './db/client.ts'
 import {
   accounts,
   accountUsers,
+  defCalls,
   gameworlds,
   groups,
   mapVillages,
@@ -24,6 +25,9 @@ const canManage = async (guildId: string, user: SessionUser) =>
   (await guildMember(guildId, user.discordUserId))?.canManage ?? false
 
 const NOT_IN_GROUP = 'You are not in that group.'
+// An attack count is only as true as the player's last page view. A day on, the
+// attack has long landed.
+const ATTACKS_FRESH_MS = 24 * 60 * 60 * 1000
 const NOT_ADMIN = 'Only an admin of the group can change its settings.'
 const NOT_A_MEMBER = 'That person is not in this group.'
 // No two villages on a Travian map are further apart than this.
@@ -105,7 +109,38 @@ export const groupRoutes = new Hono<{ Variables: { user: SessionUser } }>()
       account,
       captures: { villages: villagesCapturedAt?.toISOString() ?? null },
     }))
-    if (group.role === 'member') return c.json<GroupStatus>({ mine })
+    const underAttack = (
+      await db
+        .select({
+          village: villages.name,
+          x: villages.x,
+          y: villages.y,
+          account: accounts.name,
+          attacks: villages.incomingAttacks,
+          readAt: villages.attacksReadAt,
+          callId: defCalls.id,
+        })
+        .from(villages)
+        .innerJoin(accounts, eq(accounts.id, villages.accountId))
+        .leftJoin(
+          defCalls,
+          and(
+            eq(defCalls.groupId, villages.groupId),
+            eq(defCalls.targetX, villages.x),
+            eq(defCalls.targetY, villages.y),
+            inArray(defCalls.status, ['draft', 'open']),
+          ),
+        )
+        .where(
+          and(
+            eq(villages.groupId, group.id),
+            gt(villages.incomingAttacks, 0),
+            gt(villages.attacksReadAt, new Date(Date.now() - ATTACKS_FRESH_MS)),
+          ),
+        )
+        .orderBy(desc(villages.attacksReadAt), villages.name)
+    ).map((row) => ({ ...row, readAt: row.readAt!.toISOString() }))
+    if (group.role === 'member') return c.json<GroupStatus>({ underAttack, mine })
 
     const onGameworld = eq(mapVillages.gameworldId, group.gameworldId)
     const [members] = await db
@@ -167,6 +202,7 @@ export const groupRoutes = new Hono<{ Variables: { user: SessionUser } }>()
             }
           : null,
       },
+      underAttack,
       mine,
     })
   })

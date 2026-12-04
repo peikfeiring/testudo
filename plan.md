@@ -172,7 +172,7 @@ Saved game pages hold the owner's account details and stay out of the repository
 
 Extension, for Chrome and Firefox:
 
-- Parse the rally point's incoming attacks and outgoing reinforcements, and the village list.
+- Parse the rally point's incoming attacks and outgoing reinforcements, and the village list with the number of attacks on their way to each village.
 - Show connection state and last sync time in the popup. No other interface.
 - Report a parser that cannot read a page: which parser, the page's path, the name of the error and the extension's version, which is the version of the parsers built into it. Nothing from the page itself. The owner sees the reports, counted, on the settings page.
 
@@ -197,6 +197,7 @@ Web UI:
 - Group creation: an admin adds the bot to their Discord server, then picks that server, the gameworld, and the def channel. Roles are given afterwards, on the group's settings page.
 - A dashboard per group as the main page, with a group selector at the top: the drafts and open calls, and the alliance's status (members, synced accounts, how much of the alliance on the map is synced). Only def leaders and admins get the status, and only while a player of the alliance is still missing.
 - A settings page per group for its admins: the group's alliance, the def channel, how near a defender must be to be pinged, who has which role and who is a defender.
+- On the dashboard, the villages under attack: those whose attack count, read from the game's village list on every page view, was above zero within the last day, each with how old that reading is and a link to call for defense or to the call already out.
 - On the dashboard, a member's own readiness as shields: the extension connected, and everything it reads for their accounts less than 24 hours old. Each new kind of capture adds a shield.
 - A page per call showing who sent what.
 - A form to create a call by hand from coordinates, landing time and amount.

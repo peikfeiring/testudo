@@ -16,6 +16,7 @@ test.skipIf(!existsSync(samples))('recognises the same account on every saved pa
   )
   expect(first!.name).not.toBe('')
   expect(first!.villages.map((village) => village.id)).toContain(first!.activeVillageId)
+  for (const village of first!.villages) expect(village.incomingAttacks).toBeTypeOf('number')
   for (const other of rest) expect(other).toEqual(first)
 })
 
@@ -27,8 +28,13 @@ test('reads villages inside village list groups, and names with braces and quote
       isSitter: true,
       village: { id: 2 },
       villageList: [
-        { id: 1, name: 'Loose', distance: 0, x: 1, y: -1 },
-        { id: 9, name: 'Group', color: 'red', villages: [{ id: 2, name: 'Grouped', x: 5, y: 6 }] },
+        { id: 1, name: 'Loose', distance: 0, incomingAttacksAmount: 0, x: 1, y: -1 },
+        {
+          id: 9,
+          name: 'Group',
+          color: 'red',
+          villages: [{ id: 2, name: 'Grouped', incomingAttacksAmount: 3, x: 5, y: 6 }],
+        },
       ],
     },
   })
@@ -38,8 +44,8 @@ test('reads villages inside village list groups, and names with braces and quote
     isSitter: true,
     activeVillageId: 2,
     villages: [
-      { id: 1, name: 'Loose', x: 1, y: -1 },
-      { id: 2, name: 'Grouped', x: 5, y: 6 },
+      { id: 1, name: 'Loose', x: 1, y: -1, incomingAttacks: 0 },
+      { id: 2, name: 'Grouped', x: 5, y: 6, incomingAttacks: 3 },
     ],
   })
 })

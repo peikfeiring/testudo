@@ -80,3 +80,73 @@ test('somebody who is not a leader of the group does not see who has joined', as
     await user.remove()
   }
 })
+
+test('a member sees the villages under attack and calls for defense for one of them', async ({
+  context,
+  page,
+}) => {
+  const user = await createSignedInUser()
+  try {
+    const { worldId, groupId } = await user.joinGroup(context)
+    await user.db.query(
+      `insert into map_villages (gameworld_id, x, y, name, travian_player_id, player_name, population)
+       values ($1, 20, 20, 'Far Village', 8, 'Another Player', 80)`,
+      [worldId],
+    )
+    const accounts = await user.db.query(
+      `insert into accounts (group_id, travian_player_id, name)
+       values ($1, 7, 'Sample Player'), ($1, 8, 'Another Player') returning id`,
+      [groupId],
+    )
+    const [mine, theirs] = accounts.rows.map((row) => row.id)
+    await user.db.query(
+      'insert into account_users (group_id, account_id, user_id) values ($1, $2, $3)',
+      [groupId, mine, user.id],
+    )
+    // Half a minute past five: the age is worked out against the browser's clock,
+    // which need not agree with the database's to the second.
+    await user.db.query(
+      `insert into villages
+         (group_id, account_id, travian_village_id, name, x, y, incoming_attacks, attacks_read_at)
+       values ($1, $2, 1, 'First Village', 1, 1, 0, now()),
+              ($1, $2, 2, 'Second Village', 2, 2, 3, now()),
+              ($1, $3, 3, 'Far Village', 20, 20, 1, now() - interval '330 seconds'),
+              ($1, $3, 4, 'Old Village', 30, 30, 4, now() - interval '25 hours')`,
+      [groupId, mine, theirs],
+    )
+    await user.signIn(context)
+
+    await page.goto(WEB_URL)
+    const attacked = page
+      .locator('section')
+      .filter({ has: page.getByRole('heading', { name: 'Villages under attack' }) })
+      .getByRole('listitem')
+    await expect(attacked).toHaveCount(2)
+    await expect(attacked.nth(0)).toContainText('Second Village (2|2)')
+    await expect(attacked.nth(0)).toContainText('3 attacks')
+    await expect(attacked.nth(1)).toContainText('Far Village (20|20)')
+    await expect(attacked.nth(1)).toContainText('Another Player, read 5 min ago')
+    await expect(attacked.nth(1)).toContainText('1 attack')
+
+    await attacked.nth(1).getByRole('link', { name: 'Call for defense' }).click()
+    await expect(page.getByLabel('x coordinate', { exact: true })).toHaveValue('20')
+    await expect(page.getByLabel('y coordinate', { exact: true })).toHaveValue('20')
+    await expect(page.getByText('Far Village, a village of Another Player.')).toBeVisible()
+    await page.getByLabel('Lands in').fill('1:00:00')
+    await page.getByLabel('Defense needed').fill('1000')
+    await page.getByRole('button', { name: 'Call for defense' }).click()
+    await expect(page.getByRole('heading', { name: 'Far Village' })).toBeVisible()
+
+    await page.getByRole('link', { name: 'Dashboard' }).click()
+    await expect(attacked.nth(1).getByRole('link', { name: 'Call for defense' })).toBeHidden()
+    await attacked.nth(1).getByRole('link', { name: 'Open call' }).click()
+    await expect(page.getByRole('heading', { name: 'Far Village' })).toBeVisible()
+
+    await page.getByRole('link', { name: 'Dashboard' }).click()
+    await attacked.nth(0).getByRole('link', { name: 'Call for defense' }).click()
+    await expect(page.getByLabel('Attacked village')).toHaveValue('1')
+    await expect(page.getByLabel('x coordinate', { exact: true })).toBeHidden()
+  } finally {
+    await user.remove()
+  }
+})

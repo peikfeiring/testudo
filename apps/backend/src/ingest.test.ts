@@ -181,6 +181,32 @@ test('a sitter updates the account shown on the page, and is linked to it', asyn
   expect(await storedVillages()).toEqual([{ id: 10, name: 'Hold', x: 1, y: 1 }])
 })
 
+test('the attacks on their way to a village are stored with the time they were read', async () => {
+  const hold = async () => {
+    const [village] = await db.select().from(villages).where(eq(villages.groupId, groupId))
+    return { attacks: village!.incomingAttacks, readAt: village!.attacksReadAt }
+  }
+  const justNow = (at: Date | null) => at !== null && Date.now() - at.getTime() < 5000
+
+  await send(member, capture([{ id: 10, name: 'Hold', x: 1, y: 1, incomingAttacks: 2 }]))
+  expect(await hold()).toEqual({ attacks: 2, readAt: expect.toSatisfy(justNow) })
+
+  // An extension from before the count was read sends none, and changes nothing.
+  const longAgo = new Date('2026-01-01T00:00:00Z')
+  await db.update(villages).set({ attacksReadAt: longAgo }).where(eq(villages.groupId, groupId))
+  await send(member, capture([{ id: 10, name: 'Hold', x: 1, y: 1 }]))
+  expect(await hold()).toEqual({ attacks: 2, readAt: longAgo })
+
+  for (const malformed of [-1, 1.5, '2', null, 10_001]) {
+    const res = await send(member, capture([{ id: 10, name: 'Hold', x: 1, y: 1, incomingAttacks: malformed as number }]))
+    expect(res.status).toBe(400)
+  }
+  expect(await hold()).toEqual({ attacks: 2, readAt: longAgo })
+
+  await send(member, capture([{ id: 10, name: 'Hold', x: 1, y: 1, incomingAttacks: 0 }]))
+  expect(await hold()).toEqual({ attacks: 0, readAt: expect.toSatisfy(justNow) })
+})
+
 test('an account that is not on the map yet is not stored', async () => {
   const res = await send(member, capture([{ id: 50, name: 'Fresh', x: 9, y: 9 }], 'Newcomer'))
   expect(await res.json()).toEqual({ synced: false, reason: 'account_not_on_map' })

@@ -6,6 +6,7 @@ import { db } from './db/client.ts'
 import {
   accounts,
   accountUsers,
+  defCalls,
   gameworlds,
   groups,
   mapVillages,
@@ -86,6 +87,7 @@ afterAll(async () => {
 test('a group with nothing synced reports its members and no alliance', async () => {
   expect(await read()).toEqual({
     coverage: { members: 3, accounts: [], alliance: null },
+    underAttack: [],
     mine: [],
   })
 })
@@ -141,7 +143,7 @@ test('a user is told when each of their own accounts was last read, and nobody e
 
 test('who has joined is told only to def leaders and admins, by a role from Discord or one added by hand', async () => {
   expect(await read(leader)).toHaveProperty('coverage')
-  expect(await read(other)).toEqual({ mine: expect.any(Array) })
+  expect(await read(other)).toEqual({ underAttack: [], mine: expect.any(Array) })
 
   const [row] = await db.select().from(users).where(eq(users.discordUserId, other.id))
   const theirs = and(eq(memberships.groupId, groupId), eq(memberships.userId, row!.id))
@@ -179,4 +181,46 @@ test('an alliance that has left the map counts as none chosen', async () => {
     .delete(mapVillages)
     .where(and(eq(mapVillages.gameworldId, worldId), eq(mapVillages.travianAllianceId, 9)))
   expect(await alliance()).toBeNull()
+})
+
+test('every member is told which villages are under attack, how fresh that is, and whether a call is out', async () => {
+  const minutesAgo = (minutes: number) => new Date(Date.now() - minutes * 60 * 1000)
+  const [account] = await db
+    .insert(accounts)
+    .values({ groupId, travianPlayerId: 777, name: 'Gunnar' })
+    .returning()
+  const village = (n: number, name: string, incomingAttacks: number, attacksReadAt: Date | null) => ({
+    groupId,
+    accountId: account!.id,
+    travianVillageId: 7770 + n,
+    name,
+    x: 50 + n,
+    y: 50,
+    incomingAttacks,
+    attacksReadAt,
+  })
+  await db.insert(villages).values([
+    village(1, 'Raided', 2, minutesAgo(30)),
+    village(2, 'Besieged', 5, minutesAgo(3)),
+    village(3, 'Quiet', 0, minutesAgo(3)),
+    village(4, 'Long landed', 4, minutesAgo(25 * 60)),
+  ])
+  const [call] = await db
+    .insert(defCalls)
+    .values({ groupId, targetX: 51, targetY: 50, landingAt: minutesAgo(-60), status: 'open' })
+    .returning()
+  await db
+    .insert(defCalls)
+    .values({ groupId, targetX: 52, targetY: 50, landingAt: minutesAgo(90), status: 'landed' })
+
+  const expected = [
+    { village: 'Besieged', x: 52, y: 50, account: 'Gunnar', attacks: 5, readAt: expect.any(String), callId: null },
+    { village: 'Raided', x: 51, y: 50, account: 'Gunnar', attacks: 2, readAt: expect.any(String), callId: call!.id },
+  ]
+  expect((await read()).underAttack).toEqual(expected)
+  expect((await read(other)).underAttack).toEqual(expected)
+
+  await db.delete(defCalls).where(eq(defCalls.groupId, groupId))
+  await db.delete(villages).where(eq(villages.accountId, account!.id))
+  await db.delete(accounts).where(eq(accounts.id, account!.id))
 })

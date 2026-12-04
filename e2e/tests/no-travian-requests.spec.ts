@@ -24,7 +24,7 @@ const OWN_PLAYER = {
   tribeId: 1,
   isSitter: false,
   village: { id: 1 },
-  villageList: [{ id: 1, name: 'Sample Village', x: 0, y: 0 }],
+  villageList: [{ id: 1, name: 'Sample Village', x: 0, y: 0, incomingAttacksAmount: 2 }],
 }
 const gamePage = (ownPlayer: object) => `<!doctype html><link rel="icon" href="data:,"><title>Travian</title>
 <p>Game page</p>
@@ -127,15 +127,17 @@ test('opening a game page syncs the account to the member\'s group, and the dash
     }).toPass()
 
     const stored = await user.db.query(
-      `select v.name, v.x, v.y from villages v join accounts a on a.id = v.account_id
+      `select v.name, v.x, v.y, v.incoming_attacks from villages v join accounts a on a.id = v.account_id
        where a.group_id = $1 and a.travian_player_id = 7`,
       [groupId],
     )
-    expect(stored.rows).toEqual([{ name: 'Sample Village', x: 0, y: 0 }])
+    expect(stored.rows).toEqual([{ name: 'Sample Village', x: 0, y: 0, incoming_attacks: 2 }])
 
     await page.goto(WEB_URL)
     await expect(page.getByText('You are all set')).toBeVisible()
     await expect(page.getByText('Villages: read under a minute ago')).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Villages under attack' })).toBeVisible()
+    await expect(page.getByText('2 attacks')).toBeVisible()
 
     await user.db.query(
       "update accounts set villages_captured_at = now() - interval '25 hours' where group_id = $1",

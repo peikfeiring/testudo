@@ -76,7 +76,8 @@ export const ingest = new Hono()
           parserFailures.error,
           parserFailures.version,
         ],
-        set: { count: sql`${parserFailures.count} + 1`, lastSeenAt: new Date() },
+        // The database's clock, like the default that stamped the first sighting.
+        set: { count: sql`${parserFailures.count} + 1`, lastSeenAt: sql`now()` },
       })
       .returning({ count: parserFailures.count })
     if (row!.count === 1) console.error('a parser failed in a way not seen before', failure)

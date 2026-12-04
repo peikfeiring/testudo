@@ -134,6 +134,27 @@ Agent tasks:
 - [ ] Set up error reporting with Sentry before members use the tool.
 - [ ] Add a nightly database dump to storage off the server, together with the backups.
 
+### Getting the extension to members
+
+Starts once Travian support has said the extension is allowed. Members cannot be asked to load a folder in developer mode, and an extension installed that way gets no updates, so a parser fix would never reach them.
+
+Owner tasks:
+
+- [ ] Get a domain for Testudo and add it as a redirect in the Discord developer portal. The extension is built for one address and the store listing needs a privacy policy on it, so this comes first. The temporary address is also blocked by at least one internet provider's DNS.
+- [ ] Open a Chrome Web Store developer account and a Firefox add-on account.
+- [ ] Keep Travian support's written answer on file.
+
+Agent tasks:
+
+- [ ] Move the server and the extension to the domain.
+- [ ] Write the privacy policy page: what the extension reads, where it goes, who sees it.
+- [ ] Write the listing texts and the reasons for each permission. The extension only reads pages the player opened and sends nothing to Travian.
+- [ ] Chrome, and with it Edge and the other Chromium browsers: an unlisted Web Store listing, installed from a link on the onboarding page.
+- [ ] Firefox: a build signed by Mozilla and distributed from Testudo itself, without a listing.
+- [ ] Submit about a week before members are to start, since a review can take days or come back with questions.
+
+The listings stay unlisted until phase 5.
+
 Saved game pages hold the owner's account details and stay out of the repository. The tests against them run only where the pages exist locally, so anonymise a set and commit it if continuous integration should cover real pages.
 
 ### The loop

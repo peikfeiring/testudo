@@ -1,12 +1,21 @@
-import type { OwnPlayer } from '@testudo/parsers'
+import type { OwnPlayer, SentReinforcement } from '@testudo/parsers'
 
 // Pairing messages, exchanged with window.postMessage on the web UI's own pages.
 // The web UI sends one without a token to ask the extension to announce itself.
 export type WebMessage = { from: 'testudo-web'; token?: string }
 export type ExtensionMessage = { from: 'testudo-extension'; paired: boolean }
 
-// What the extension sends to the backend after reading a game page.
-export type Capture = { gameworld: string; ownPlayer: OwnPlayer }
+// What the extension sends to the backend after reading a game page. Every page
+// names the account and its villages. The reinforcements on their way out of a
+// village are there when the page showed any, which the rally point does.
+export type Capture = {
+  gameworld: string
+  ownPlayer: OwnPlayer
+  reinforcements?: SentReinforcement[]
+}
+
+// The parts of a capture, by the name of the parser that reads each.
+export type Parser = 'ownPlayer' | 'outgoingReinforcements'
 
 export type IngestResult =
   | { synced: true; group: string; account: string }

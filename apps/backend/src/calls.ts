@@ -1,5 +1,5 @@
 import type { DefCall } from '@testudo/protocol'
-import { and, eq, inArray, lte, sql, type SQL } from 'drizzle-orm'
+import { and, eq, gt, inArray, isNull, lte, sql, type SQL } from 'drizzle-orm'
 import { Hono, type Context } from 'hono'
 import { sessionUser } from './auth.ts'
 import { callMessage, callPlace } from './call-message.ts'
@@ -148,7 +148,7 @@ async function defendersNear(call: typeof defCalls.$inferSelect, distance: numbe
 // Brings the call's Discord message up to date, or posts it for a new call. Discord
 // being down, or the bot lacking a permission, must not undo what the member just
 // did, so a failure is logged and the call carries on in the web UI alone.
-async function publishCall(callId: number, isNew = false) {
+export async function publishCall(callId: number, isNew = false) {
   try {
     const [call] = await loadCalls(eq(defCalls.id, callId))
     const [posted] = await db
@@ -403,7 +403,7 @@ export const calls = new Hono<{ Variables: { user: SessionUser } }>()
         target: [defCalls.groupId, defCalls.targetX, defCalls.targetY],
         where: sql`status in ('draft', 'open')`,
       })
-      .returning({ id: defCalls.id })
+      .returning({ id: defCalls.id, landingAt: defCalls.landingAt })
     if (!created) {
       const [existing] = await db.select({ id: defCalls.id }).from(defCalls).where(target)
       return c.json(
@@ -411,6 +411,22 @@ export const calls = new Hono<{ Variables: { user: SessionUser } }>()
         409,
       )
     }
+    // Troops the extension saw leave for this village before anybody called for
+    // them, and that are still on their way, count toward the call.
+    await db
+      .update(reinforcements)
+      .set({ defCallId: created.id })
+      .where(
+        and(
+          eq(reinforcements.groupId, groupId),
+          eq(reinforcements.destinationX, x),
+          eq(reinforcements.destinationY, y),
+          eq(reinforcements.verified, true),
+          isNull(reinforcements.defCallId),
+          gt(reinforcements.arrivalAt, new Date()),
+          lte(reinforcements.arrivalAt, created.landingAt),
+        ),
+      )
     await publishCall(created.id, true)
     const [call] = await loadCalls(eq(defCalls.id, created.id))
     return c.json(call, 201)

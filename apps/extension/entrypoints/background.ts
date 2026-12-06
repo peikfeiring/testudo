@@ -1,4 +1,4 @@
-import type { Capture, IngestResult, ParserFailure } from '@testudo/protocol'
+import type { Capture, IngestResult, Parser, ParserFailure } from '@testudo/protocol'
 import { backendUrl } from '../utils/config.ts'
 import type { PageMessage } from '../utils/messages.ts'
 import type { Stored } from '../utils/storage.ts'
@@ -28,9 +28,11 @@ const report = (failure: Omit<ParserFailure, 'version'>) =>
 
 async function send(capture: Capture, page: string) {
   const res = await post('/api/ingest', capture)
-  // The parser ran, but what it read is not a capture: the page has changed under it.
+  // A parser ran, but what it read is not a capture: the page has changed under it.
+  // The backend says which parser's part it could not accept.
   if (res?.status === 400) {
-    await report({ gameworld: capture.gameworld, parser: 'ownPlayer', page, error: 'malformed capture' })
+    const { parser }: { parser: Parser } = await res.json()
+    await report({ gameworld: capture.gameworld, parser, page, error: 'malformed capture' })
   }
   if (!res?.ok) return
   const result: IngestResult = await res.json()

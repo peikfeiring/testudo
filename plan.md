@@ -120,13 +120,14 @@ Acceptance criteria:
 
 Phase 1 delivers one complete loop: an attack is seen, a call goes out in Discord, members send troops, and the call tracks itself to a close. Nothing outside that loop belongs in this phase.
 
-Status on 2026-12-03: calls made by hand work from start to finish. A member creates a call in the web UI, the bot posts it and keeps the message current, members answer and log sent troops from Discord or the web UI, and the call closes at landing time. Not built yet: the two rally point parsers and everything that depends on them (drafts from captured attacks, verified reinforcements).
+Status on 2026-12-06: calls made by hand work from start to finish. A member creates a call in the web UI, the bot posts it and keeps the message current, members answer and log sent troops from Discord or the web UI, and the call closes at landing time. Troops a member sends are read from their rally point and counted on the call as verified. Not built yet: the parser for incoming attacks and the drafts made from them.
 
 ### Carried over from phase 0
 
 Owner tasks:
 
-- [ ] Save two rally point pages: one showing an incoming attack and one showing an outgoing reinforcement. The parsers for those two cannot be written without them. Build the rest of the phase first.
+- [ ] Save a rally point page showing an incoming attack. The parser for attacks cannot be written without it.
+- [x] Save a rally point page showing an outgoing reinforcement.
 - [ ] Turn on server backups before the alliance runs real calls.
 
 Agent tasks:
@@ -179,7 +180,7 @@ Extension, for Chrome and Firefox:
 Backend:
 
 - An ingest endpoint that is safe to call repeatedly with the same data.
-- Matching of captured reinforcements to open calls by destination village and arrival before landing time.
+- Matching of captured reinforcements to open calls by destination village and arrival before landing time. Every reinforcement a member's rally point shows is kept, with or without a call, so that a call made after the troops left still counts them while they are on their way.
 - A scheduled job that closes calls at landing time.
 
 Discord bot:

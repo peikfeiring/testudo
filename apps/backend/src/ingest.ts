@@ -1,46 +1,88 @@
 import { gameworldFromUrl } from '@testudo/parsers'
-import type { Capture, IngestResult, ParserFailure } from '@testudo/protocol'
-import { and, eq, notInArray, sql } from 'drizzle-orm'
+import type { Capture, IngestResult, Parser, ParserFailure } from '@testudo/protocol'
+import { and, eq, gte, inArray, notInArray, sql } from 'drizzle-orm'
 import { Hono } from 'hono'
+import { publishCall } from './calls.ts'
 import { db } from './db/client.ts'
 import {
   accounts,
   accountUsers,
+  defCalls,
   gameworlds,
   groups,
   mapVillages,
   memberships,
   parserFailures,
+  reinforcements,
   villages,
 } from './db/schema.ts'
 import { extensionUser } from './extension.ts'
 import { syncMembershipsIfStale } from './memberships.ts'
+import { arrivalTime, upkeepOf } from './units.ts'
 
 const MAX_VILLAGES = 500
 const MAX_NAME = 100
 const MAX_ATTACKS = 10_000
+const MAX_REINFORCEMENTS = 200
+const MAX_COORDINATE = 400
+const MAX_ARRIVES_IN_SECONDS = 30 * 24 * 60 * 60
+const MAX_UNITS = 10_000_000
 
 const isInt = (value: unknown): value is number => Number.isInteger(value)
 const isName = (value: unknown): value is string =>
   typeof value === 'string' && value.length > 0 && value.length <= MAX_NAME
 
-function readCapture(body: unknown): Capture | null {
-  const capture = body as Partial<Capture> | null
-  const own = capture?.ownPlayer
-  if (typeof capture?.gameworld !== 'string' || !gameworldFromUrl(`https://${capture.gameworld}`)) {
-    return null
-  }
-  if (!own || !isName(own.name) || !Array.isArray(own.villages)) return null
-  if (own.villages.length > MAX_VILLAGES) return null
+const isAmong = (value: unknown, low: number, high: number): value is number =>
+  isInt(value) && value >= low && value <= high
+
+function isOwnPlayer(own: Partial<Capture['ownPlayer']> | undefined) {
+  if (!own || !isName(own.name) || !Array.isArray(own.villages)) return false
+  if (own.villages.length > MAX_VILLAGES) return false
   for (const village of own.villages) {
-    if (!isInt(village?.id) || !isInt(village.x) || !isInt(village.y)) return null
-    if (typeof village.name !== 'string' || village.name.length > MAX_NAME) return null
+    if (!isInt(village?.id) || !isInt(village.x) || !isInt(village.y)) return false
+    if (typeof village.name !== 'string' || village.name.length > MAX_NAME) return false
     const attacks = village.incomingAttacks
-    if (attacks !== undefined && (!isInt(attacks) || attacks < 0 || attacks > MAX_ATTACKS)) {
-      return null
-    }
+    if (attacks !== undefined && !isAmong(attacks, 0, MAX_ATTACKS)) return false
   }
-  return capture as Capture
+  return true
+}
+
+// Troops leave from the village whose rally point lists them, so an origin that is
+// not one of the account's villages was misread.
+function areReinforcements(sent: unknown, own: Capture['ownPlayer']) {
+  if (!Array.isArray(sent) || sent.length > MAX_REINFORCEMENTS) return false
+  for (const one of sent as Partial<NonNullable<Capture['reinforcements']>[number]>[]) {
+    const { origin, destination, units } = one ?? {}
+    if (!own.villages.some((village) => village.x === origin?.x && village.y === origin.y)) {
+      return false
+    }
+    if (
+      !isAmong(destination?.x, -MAX_COORDINATE, MAX_COORDINATE) ||
+      !isAmong(destination.y, -MAX_COORDINATE, MAX_COORDINATE) ||
+      !isAmong(one.arrivesIn, 0, MAX_ARRIVES_IN_SECONDS) ||
+      !isAmong(one.arrivesPastHour, 0, 3599)
+    ) {
+      return false
+    }
+    if (typeof units !== 'object' || units === null || upkeepOf(units) === null) return false
+    const counts = Object.values(units)
+    if (counts.length === 0 || !counts.every((count) => isAmong(count, 1, MAX_UNITS))) return false
+  }
+  return true
+}
+
+// The capture, or the parser whose part of it cannot be right.
+function readCapture(body: unknown): Capture | { malformed: Parser } {
+  const capture = body as Partial<Capture> | null
+  if (typeof capture?.gameworld !== 'string' || !gameworldFromUrl(`https://${capture.gameworld}`)) {
+    return { malformed: 'ownPlayer' }
+  }
+  if (!isOwnPlayer(capture.ownPlayer)) return { malformed: 'ownPlayer' }
+  const { gameworld, ownPlayer, reinforcements } = capture as Capture
+  if (reinforcements !== undefined && !areReinforcements(reinforcements, ownPlayer)) {
+    return { malformed: 'outgoingReinforcements' }
+  }
+  return { gameworld, ownPlayer, reinforcements }
 }
 
 // Short, plain values only: a report says where a parser failed, never what was on the page.
@@ -92,8 +134,11 @@ export const ingest = new Hono()
   const user = await extensionUser(c)
   if (!user) return c.json({ error: 'unauthenticated' }, 401)
   const capture = readCapture(await c.req.json().catch(() => null))
-  if (!capture) return c.json({ error: 'malformed capture' }, 400)
+  if ('malformed' in capture) {
+    return c.json({ error: 'malformed capture', parser: capture.malformed }, 400)
+  }
   const { ownPlayer } = capture
+  const readAt = new Date()
 
   await syncMembershipsIfStale(user)
   const [group] = await db
@@ -115,6 +160,7 @@ export const ingest = new Hono()
     .limit(1)
   if (!onMap) return c.json<IngestResult>({ synced: false, reason: 'account_not_on_map' })
 
+  const callsToUpdate = new Set<number>()
   await db.transaction(async (tx) => {
     const [account] = await tx
       .insert(accounts)
@@ -158,6 +204,72 @@ export const ingest = new Hono()
           set: read,
         })
     }
+
+    // Troops that leave one village for another and arrive on the same second
+    // look alike on the page. Their place among their like tells them apart.
+    const alike = new Map<string, number>()
+    for (const { origin, destination, arrivesIn, arrivesPastHour, units } of capture.reinforcements ?? []) {
+      const arrivalAt = arrivalTime(readAt, arrivesIn, arrivesPastHour)
+      const journey = [origin.x, origin.y, destination.x, destination.y, arrivalAt.getTime()].join()
+      const wave = alike.get(journey) ?? 0
+      alike.set(journey, wave + 1)
+      const [call] = await tx
+        .select({ id: defCalls.id })
+        .from(defCalls)
+        .where(
+          and(
+            eq(defCalls.groupId, group.id),
+            eq(defCalls.targetX, destination.x),
+            eq(defCalls.targetY, destination.y),
+            inArray(defCalls.status, ['draft', 'open']),
+            gte(defCalls.landingAt, arrivalAt),
+          ),
+        )
+      const upkeep = upkeepOf(units)!
+      // The same troops are read again on every view of the rally point. Only a
+      // row that is new or changed comes back, so that a call's Discord message is
+      // edited when there is something new to say and not on every page view.
+      const [changed] = await tx
+        .insert(reinforcements)
+        .values({
+          groupId: group.id,
+          defCallId: call?.id,
+          userId: user.id,
+          accountId,
+          originX: origin.x,
+          originY: origin.y,
+          destinationX: destination.x,
+          destinationY: destination.y,
+          arrivalAt,
+          units,
+          upkeep,
+          verified: true,
+          wave,
+        })
+        .onConflictDoUpdate({
+          target: [
+            reinforcements.groupId,
+            reinforcements.originX,
+            reinforcements.originY,
+            reinforcements.destinationX,
+            reinforcements.destinationY,
+            reinforcements.arrivalAt,
+            reinforcements.wave,
+          ],
+          targetWhere: sql`verified`,
+          set: {
+            units,
+            upkeep,
+            defCallId: sql`coalesce(${reinforcements.defCallId}, excluded.def_call_id)`,
+          },
+          setWhere: sql`(${reinforcements.units}, ${reinforcements.upkeep}, ${reinforcements.defCallId})
+            is distinct from
+            (excluded.units, excluded.upkeep, coalesce(${reinforcements.defCallId}, excluded.def_call_id))`,
+        })
+        .returning({ defCallId: reinforcements.defCallId })
+      if (changed?.defCallId) callsToUpdate.add(changed.defCallId)
+    }
   })
+  for (const callId of callsToUpdate) await publishCall(callId)
   return c.json<IngestResult>({ synced: true, group: group.name, account: ownPlayer.name })
 })

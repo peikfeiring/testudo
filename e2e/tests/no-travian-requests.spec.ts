@@ -31,9 +31,32 @@ const gamePage = (ownPlayer: object) => `<!doctype html><link rel="icon" href="d
 <script>var boot = { viewData: ${JSON.stringify({ ownPlayer })} }</script>`
 // What a game update could do to a page: drop something the parser reads, or
 // change the shape of it so that what is read is no longer a village.
+// The field of the map at these coordinates, as the game's links name it.
+const field = (x: number, y: number) => (200 - y) * 401 + (x + 200) + 1
+// The rally point of Sample Village, with 120 of the tribe's first unit and 10 of
+// its fourth on their way to reinforce the village at (3|4).
+const RALLY_POINT = `${gamePage(OWN_PLAYER)}
+<table class="troop_details outSupply">
+  <thead><tr>
+    <td class="role"><a href="/map?d=${field(0, 0)}">Sample Village</a></td>
+    <td class="troopHeadline"><a href="/map?d=${field(3, 4)}">Reinforcement for Other Village</a></td>
+  </tr></thead>
+  <tbody class="units"><tr>
+    <th class="coords"><span class="coordinateX">(0</span>|<span class="coordinateY">0)</span></th>
+    ${[1, 2, 3, 4].map((unit) => `<td class="uniticon"><img class="unit u${unit}"></td>`).join('')}
+  </tr></tbody>
+  <tbody class="units last"><tr>
+    <th>Troops</th><td class="unit">120</td><td class="unit none">0</td><td class="unit none">0</td><td class="unit">10</td>
+  </tr></tbody>
+  <tbody class="infos"><tr><th>Arrival</th><td>
+    <div class="in">in <span class="timer" counting="down" value="1800">0:30:00</span> hrs.</div>
+    <div class="at"><span>at 12:07:30</span></div>
+  </td></tr></tbody>
+</table>`
 const PAGES: Record<string, string> = {
   '/without-villages.php': gamePage({ ...OWN_PLAYER, villageList: undefined }),
   '/without-coordinates.php': gamePage({ ...OWN_PLAYER, villageList: [{ id: 1, name: 'Sample Village' }] }),
+  '/rally-point.php': RALLY_POINT,
 }
 const QUIET_MS = 2000
 
@@ -150,6 +173,51 @@ test('opening a game page syncs the account to the member\'s group, and the dash
       page.getByText('The village list of Sample Player was last read 25 h ago.'),
     ).toBeVisible()
     expect(travianRequests).toEqual([`http://${host}/dorf1.php`])
+  } finally {
+    await context.close()
+    await user.remove()
+  }
+})
+
+test('troops the member sent to a village with a call show on the call as verified', async () => {
+  const user = await createSignedInUser()
+  const context = await launchWithExtension(testudoExtension, proxyUrl)
+  try {
+    const { host, worldId, groupId } = await user.joinGroup(context)
+    await user.db.query(
+      `insert into map_villages (gameworld_id, x, y, name, travian_player_id, player_name, population)
+       values ($1, 0, 0, 'Sample Village', 7, $2, 50), ($1, 3, 4, 'Other Village', 8, 'Another Player', 80)`,
+      [worldId, OWN_PLAYER.name],
+    )
+    const call = await user.db.query(
+      `insert into def_calls (group_id, target_x, target_y, landing_at, upkeep_needed, status)
+       values ($1, 3, 4, now() + interval '1 hour', 1000, 'open') returning id`,
+      [groupId],
+    )
+    await user.signIn(context)
+    const page = await context.newPage()
+    await page.goto(WEB_URL)
+    await expect(page.getByText('Extension: connected')).toBeVisible()
+    await page.goto(`http://${host}/rally-point.php`)
+    await expect(page.getByText('Game page')).toBeVisible()
+
+    // 120 units that eat one crop each and 10 that eat two.
+    await expect(async () => {
+      await page.goto(`${WEB_URL}/calls/${call.rows[0].id}`)
+      await expect(page.getByText('140 of 1,000 sent')).toBeVisible({ timeout: 1000 })
+    }).toPass()
+    await expect(page.getByText('Verified', { exact: true })).toBeVisible()
+
+    // The member looks at the rally point again: the same troops are not counted twice.
+    await page.goto(`http://${host}/rally-point.php`)
+    await expect(page.getByText('Game page')).toBeVisible()
+    await page.waitForTimeout(QUIET_MS)
+    const stored = await user.db.query(
+      'select upkeep, verified, def_call_id from reinforcements where group_id = $1',
+      [groupId],
+    )
+    expect(stored.rows).toEqual([{ upkeep: 140, verified: true, def_call_id: call.rows[0].id }])
+    expect(travianRequests).toEqual([`http://${host}/rally-point.php`, `http://${host}/rally-point.php`])
   } finally {
     await context.close()
     await user.remove()

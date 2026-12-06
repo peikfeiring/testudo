@@ -1,4 +1,4 @@
-import type { Capture } from '@testudo/protocol'
+import type { Capture, DefCall } from '@testudo/protocol'
 import { eq } from 'drizzle-orm'
 import { afterAll, beforeAll, expect, test, vi } from 'vitest'
 import { app } from './app.ts'
@@ -6,23 +6,29 @@ import { db } from './db/client.ts'
 import {
   accounts,
   accountUsers,
+  defCalls,
   gameworlds,
   groups,
   mapVillages,
   memberships,
   parserFailures,
+  reinforcements,
   users,
   villages,
 } from './db/schema.ts'
 import { signIn } from './test/sign-in.ts'
 
-const discord = vi.hoisted(() => ({ guildId: '', inGuild: true, lookups: 0 }))
+const discord = vi.hoisted(() => ({ guildId: '', inGuild: true, lookups: 0, edits: 0 }))
 vi.mock('./discord.ts', () => ({
   guildMember: async (guildId: string) => {
     if (guildId !== discord.guildId) return null
     discord.lookups += 1
     return discord.inGuild ? { canManage: false } : null
   },
+  editCallMessage: async () => {
+    discord.edits += 1
+  },
+  sendCallMessage: async () => 'posted',
 }))
 
 const run = crypto.randomUUID().slice(0, 8)
@@ -30,6 +36,7 @@ const host = `t${run}.x1.europe.travian.com`
 const member = { id: `member-${run}`, username: 'member' }
 const sitter = { id: `sitter-${run}`, username: 'sitter' }
 const tokens: Record<string, string> = {}
+const sessions: Record<string, string> = {}
 let groupId: number
 
 const capture = (villageList: Capture['ownPlayer']['villages'], name = 'Aldric'): Capture => ({
@@ -56,7 +63,7 @@ beforeAll(async () => {
     .returning()
   groupId = group!.id
   for (const user of [member, sitter]) {
-    const session = await signIn(user)
+    const session = (sessions[user.id] = await signIn(user))
     const pair = await app.request('/api/extension/pair', { method: 'POST', headers: { cookie: session } })
     tokens[user.id] = ((await pair.json()) as { token: string }).token
   }
@@ -205,6 +212,154 @@ test('the attacks on their way to a village are stored with the time they were r
 
   await send(member, capture([{ id: 10, name: 'Hold', x: 1, y: 1, incomingAttacks: 0 }]))
   expect(await hold()).toEqual({ attacks: 0, readAt: expect.toSatisfy(justNow) })
+})
+
+// What the rally point says about troops that arrive at the given second: a
+// countdown, and the minutes and seconds of the arrival's time of day.
+const hold = [{ id: 10, name: 'Hold', x: 1, y: 1 }]
+const arrives = (at: number) => ({
+  arrivesIn: at - Math.floor(Date.now() / 1000),
+  arrivesPastHour: at % 3600,
+})
+const sent = (to: { x: number; y: number }, at: number, units: Record<string, number>) => ({
+  origin: { x: 1, y: 1 },
+  destination: to,
+  ...arrives(at),
+  units,
+})
+const sentTo = async (to: { x: number; y: number }) =>
+  (await db.select().from(reinforcements).where(eq(reinforcements.groupId, groupId)))
+    .filter((row) => row.destinationX === to.x && row.destinationY === to.y)
+    .sort((a, b) => a.arrivalAt!.getTime() - b.arrivalAt!.getTime() || a.wave - b.wave)
+const soon = () => Math.floor(Date.now() / 1000) + 1800
+
+test('troops seen leaving for a village that has a call count toward it, and only once', async () => {
+  const target = { x: 5, y: 5 }
+  const [call] = await db
+    .insert(defCalls)
+    .values({
+      groupId,
+      targetX: 5,
+      targetY: 5,
+      landingAt: new Date(Date.now() + 3600 * 1000),
+      upkeepNeeded: 1000,
+      status: 'open',
+      discordChannelId: 'c',
+      discordMessageId: 'm',
+    })
+    .returning()
+  const [account] = await db.select().from(accounts).where(eq(accounts.groupId, groupId))
+  const [reader] = await db.select().from(users).where(eq(users.discordUserId, member.id))
+  const at = soon()
+  const troops = { u1: 100, u4: 10, uhero: 1 }
+  discord.edits = 0
+
+  const res = await send(member, { ...capture(hold), reinforcements: [sent(target, at, troops)] })
+  expect(await res.json()).toEqual({ synced: true, group: 'Shield', account: 'Aldric' })
+  expect(await sentTo(target)).toMatchObject([
+    {
+      defCallId: call!.id,
+      userId: reader!.id,
+      accountId: account!.id,
+      originX: 1,
+      originY: 1,
+      arrivalAt: new Date(at * 1000),
+      units: troops,
+      upkeep: 100 + 20 + 6,
+      verified: true,
+      wave: 0,
+    },
+  ])
+  expect(discord.edits).toBe(1)
+
+  // The next views of the rally point, by the member and by a sitter, show the
+  // same troops with less time to go.
+  const later = { ...sent(target, at, troops), arrivesIn: at - Math.floor(Date.now() / 1000) - 40 }
+  await send(member, { ...capture(hold), reinforcements: [later] })
+  await send(sitter, { ...capture(hold), reinforcements: [later] })
+  expect(await sentTo(target)).toMatchObject([{ userId: reader!.id, upkeep: 126 }])
+  expect(discord.edits).toBe(1)
+
+  const { call: shown } = (await (
+    await app.request(`/api/calls/${call!.id}`, { headers: { cookie: sessions[member.id]! } })
+  ).json()) as { call: DefCall }
+  expect(shown.upkeepSent).toEqual({ verified: 126, unverified: 0 })
+  expect(shown.reinforcements).toMatchObject([{ sender: 'member', upkeep: 126, verified: true }])
+})
+
+test('troops landing on the same second are told apart, and those too late for the call are left out of it', async () => {
+  const target = { x: 5, y: 5 }
+  const [call] = await db.select().from(defCalls).where(eq(defCalls.groupId, groupId))
+  const [first] = await sentTo(target)
+  const at = first!.arrivalAt!.getTime() / 1000
+  const same = sent(target, at, { u1: 100, u4: 10, uhero: 1 })
+  const second = sent(target, at, { u2: 50 })
+  const late = sent(target, at + 7200, { u3: 9 })
+  discord.edits = 0
+
+  await send(member, { ...capture(hold), reinforcements: [same, second, late] })
+  expect(await sentTo(target)).toMatchObject([
+    { wave: 0, upkeep: 126, defCallId: call!.id },
+    { wave: 1, upkeep: 50, defCallId: call!.id },
+    { wave: 0, upkeep: 9, defCallId: null },
+  ])
+  expect(discord.edits).toBe(1)
+
+  // The page can list the two in the other order. What is stored follows the page,
+  // so that neither is counted twice and neither is lost.
+  await send(member, { ...capture(hold), reinforcements: [second, same, late] })
+  expect(await sentTo(target)).toMatchObject([
+    { wave: 0, upkeep: 50 },
+    { wave: 1, upkeep: 126 },
+    { wave: 0, upkeep: 9 },
+  ])
+})
+
+test('a call made later takes the troops already on their way to the village', async () => {
+  const target = { x: 7, y: 7 }
+  const at = soon()
+  await send(member, {
+    ...capture(hold),
+    reinforcements: [sent(target, at, { u21: 30 }), sent(target, at + 7200, { u21: 1 })],
+  })
+  expect(await sentTo(target)).toMatchObject([{ defCallId: null }, { defCallId: null }])
+
+  const made = await app.request('/api/calls', {
+    method: 'POST',
+    headers: { cookie: sessions[member.id]!, 'content-type': 'application/json' },
+    body: JSON.stringify({ groupId, x: 7, y: 7, landsInSeconds: 3600, upkeepNeeded: 500 }),
+  })
+  const call = (await made.json()) as DefCall
+  expect(call.upkeepSent).toEqual({ verified: 30, unverified: 0 })
+  expect((await sentTo(target)).map((row) => row.defCallId)).toEqual([call.id, null])
+})
+
+test('refuses reinforcements that cannot be right, and says which parser read them', async () => {
+  const good = sent({ x: 9, y: 9 }, soon(), { u1: 1 })
+  for (const malformed of [
+    [{ ...good, origin: { x: 2, y: 2 } }],
+    [{ ...good, destination: { x: 401, y: 0 } }],
+    [{ ...good, destination: { x: 0 } }],
+    [{ ...good, arrivesIn: -1 }],
+    [{ ...good, arrivesIn: 1.5 }],
+    [{ ...good, arrivesPastHour: 3600 }],
+    [{ ...good, units: {} }],
+    [{ ...good, units: null }],
+    [{ ...good, units: { u31: 1 } }],
+    [{ ...good, units: { u1: 0 } }],
+    [{ ...good, units: { u1: '5' } }],
+    [good, null],
+    Array(201).fill(good),
+    'none',
+  ]) {
+    const res = await send(member, { ...capture(hold), reinforcements: malformed })
+    expect(res.status).toBe(400)
+    expect(await res.json()).toEqual({ error: 'malformed capture', parser: 'outgoingReinforcements' })
+  }
+  expect(await sentTo({ x: 9, y: 9 })).toEqual([])
+
+  const res = await send(member, { ...capture([{ id: 10, name: 'Hold', x: 1.5, y: 1 }]), reinforcements: [good] })
+  expect(await res.json()).toEqual({ error: 'malformed capture', parser: 'ownPlayer' })
 })
 
 test('an account that is not on the map yet is not stored', async () => {

@@ -115,7 +115,7 @@ test('a parser failure is stored once and counted from then on', async () => {
     { parser: 'ownPlayer', page: '/dorf1.php', error: 'TypeError', version: '0.0.2', count: 1 },
   ])
   expect(stored.every((row) => row.lastSeenAt >= row.firstSeenAt)).toBe(true)
-  // The server log gets a line the first time, not on every page view of every member.
+  // The server log gets a line the first time, not on every page every member sends.
   expect(logged).toHaveBeenCalledTimes(2)
   logged.mockRestore()
 

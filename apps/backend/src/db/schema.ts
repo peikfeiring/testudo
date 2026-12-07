@@ -178,7 +178,7 @@ export const villages = pgTable(
     y: smallint().notNull(),
     // How many attacks were on their way to the village when the extension last
     // read that, and when it did. An attack that has landed stays counted until
-    // the player's next page view, so the count means nothing without its age.
+    // the player next sends a page, so the count means nothing without its age.
     incomingAttacks: smallint().notNull().default(0),
     attacksReadAt: instant(),
   },
@@ -312,7 +312,7 @@ export const reinforcements = pgTable(
 )
 
 // One row per distinct way a parser failed, with a count. A game update that breaks
-// a parser breaks it on every page view of every member, and that must stay a
+// a parser breaks it on every page every member sends, and that must stay a
 // handful of rows.
 export const parserFailures = pgTable(
   'parser_failures',

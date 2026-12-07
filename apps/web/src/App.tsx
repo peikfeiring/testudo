@@ -225,7 +225,7 @@ export function App() {
                 <>
                   <h1 className="headline">In formation.</h1>
                   <p className="lede">
-                    Testudo syncs your account as you play. There is nothing more to set up here.
+                    To sync your account, open the game, click the Testudo extension and press Send this page. Nothing is read from the game until you do.
                   </p>
                 </>
               ) : (

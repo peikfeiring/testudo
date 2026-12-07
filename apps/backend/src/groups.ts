@@ -25,7 +25,7 @@ const canManage = async (guildId: string, user: SessionUser) =>
   (await guildMember(guildId, user.discordUserId))?.canManage ?? false
 
 const NOT_IN_GROUP = 'You are not in that group.'
-// An attack count is only as true as the player's last page view. A day on, the
+// An attack count is only as true as the last page the player sent. A day on, the
 // attack has long landed.
 const ATTACKS_FRESH_MS = 24 * 60 * 60 * 1000
 const NOT_ADMIN = 'Only an admin of the group can change its settings.'

@@ -226,9 +226,9 @@ export const ingest = new Hono()
           ),
         )
       const upkeep = upkeepOf(units)!
-      // The same troops are read again on every view of the rally point. Only a
+      // The same troops are read again every time the rally point is sent. Only a
       // row that is new or changed comes back, so that a call's Discord message is
-      // edited when there is something new to say and not on every page view.
+      // edited when there is something new to say and not on every sending.
       const [changed] = await tx
         .insert(reinforcements)
         .values({

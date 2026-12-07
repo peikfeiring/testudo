@@ -92,8 +92,8 @@ export function Dashboard({
         <section className="section">
           <h2 className="section-title">Villages under attack</h2>
           <p className="section-hint">
-            As the game showed it when each player last had it open. An attack that has landed
-            stays listed until that player opens the game again.
+            As the game showed it when each player last sent a page from it. An attack that has
+            landed stays listed until that player sends a page again.
           </p>
           <div className="card">
             <ul className="rows">
@@ -209,8 +209,8 @@ export function Dashboard({
             )}
             {coverage.accounts.length === 0 ? (
               <p className="empty card-results">
-                No account is synced yet. One appears when a member opens the game with the
-                extension connected.
+                No account is synced yet. One appears when a member sends a game page with the
+                extension.
               </p>
             ) : (
               <ul className="rows card-results">

@@ -48,7 +48,7 @@ export function readiness(
         name,
         state: 'not read yet',
         locked: false,
-        advice: `${whose} has not been read yet. Open the game with the extension connected and it is read by itself.`,
+        advice: `${whose} has not been read yet. Open the game, click the Testudo extension and press Send this page.`,
       })
       continue
     }
@@ -60,7 +60,7 @@ export function readiness(
             name,
             state: `${span(age)} old`,
             locked: false,
-            advice: `The ${what} of ${oldest.account} was last read ${span(age)} ago. Open the game with the extension connected and it is read again.`,
+            advice: `The ${what} of ${oldest.account} was last read ${span(age)} ago. Open the game, click the Testudo extension and press Send this page.`,
           },
     )
   }

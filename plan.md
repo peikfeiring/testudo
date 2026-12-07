@@ -18,12 +18,15 @@ Every feature must meet these rules:
 
 ## Hard constraints
 
-The extension only reads pages the player has opened themselves. This is the one rule that cannot be traded away, because breaking it risks bans for every member who installs it.
+The extension reads a game page only when the player presses Send in the extension's popup, and then only the page they are looking at. This is the one rule that cannot be traded away, because breaking it risks bans for every member who installs it.
+
+Travian's Customer Services answered the owner, who passed the answer on here on 2026-12-07, about an extension that reads every page the player opens and sends it without a click: "Automatically collecting or scanning live data from the page is prohibited. This is explained in the rules and terms. You must either copy and paste the data by hand or use the map.sql data we release each night." The extension did exactly that until then, and was changed to read on a press only. Whether a press is enough is not answered: the reply names only pasting by hand and the map export. The owner is asking. Until Travian says yes, the extension goes to nobody, and a no means moving to pasting pages into the web UI.
 
 The [Travian: Legends game rules](https://travian.com/gamerules) forbid scripts and bots that automate actions on the account or resemble premium features. Travian's [support guidance](https://support.travian.com/en/articles/122-how-can-i-remove-a-bot-script-from-my-browser) asks players to contact Customer Services when unsure whether an extension is allowed.
 
 The extension must never:
 
+- Read anything from a game page by itself: on page load, on a timer, or on anything but the player's press on Send.
 - Send any request to a Travian server, including fetching pages in the background or on a timer.
 - Click, fill in or submit anything in the game.
 - Navigate the player to a game page or open game tabs.
@@ -32,7 +35,7 @@ The extension must never:
 
 The extension may:
 
-- Read the content of a game page after the player has loaded it.
+- Read the content of the game page the player is looking at, once for each press on Send.
 - Send parsed data to this tool's own backend.
 - Show status in its own popup and toolbar icon.
 
@@ -40,7 +43,7 @@ If a later feature seems to need more than this, stop and raise it with the owne
 
 ## Architecture
 
-The tool has four parts and data flows one way out of the game: the extension reads, and the backend decides everything else.
+The tool has four parts and data flows one way out of the game: the extension reads when the player says so, and the backend decides everything else.
 
 &#91;embedded content: architecture · 5 components and the game page\]
 
@@ -48,7 +51,7 @@ Nothing flows back into the game. The bot and the web UI both read and write thr
 
 | Part | Job | Used by |
 | --- | --- | --- |
-| Extension | Reads game pages the player opens and sends parsed data to the backend | Every member, without thinking about it |
+| Extension | Reads the game page the player sends with a press in its popup, and sends the parsed data to the backend | Every member, with one press per page |
 | Backend | Stores data, creates draft calls, matches reinforcements to calls, closes calls | The other three parts |
 | Discord bot | Posts and updates calls, takes button clicks, sends pings and reminders | Every member, daily |
 | Web UI | Onboarding, call details, manual entry, settings, later overviews and planning | Def leaders mostly, members sometimes |
@@ -120,7 +123,7 @@ Acceptance criteria:
 
 Phase 1 delivers one complete loop: an attack is seen, a call goes out in Discord, members send troops, and the call tracks itself to a close. Nothing outside that loop belongs in this phase.
 
-Status on 2026-12-06: calls made by hand work from start to finish. A member creates a call in the web UI, the bot posts it and keeps the message current, members answer and log sent troops from Discord or the web UI, and the call closes at landing time. Troops a member sends are read from their rally point and counted on the call as verified. Not built yet: the parser for incoming attacks and the drafts made from them.
+Status on 2026-12-07: calls made by hand work from start to finish. A member creates a call in the web UI, the bot posts it and keeps the message current, members answer and log sent troops from Discord or the web UI, and the call closes at landing time. Troops a member sends are read from their rally point, when they send that page with the extension, and counted on the call as verified. Not built yet: the parser for incoming attacks and the drafts made from them.
 
 ### Carried over from phase 0
 
@@ -137,19 +140,20 @@ Agent tasks:
 
 ### Getting the extension to members
 
-Starts once Travian support has said the extension is allowed. Members cannot be asked to load a folder in developer mode, and an extension installed that way gets no updates, so a parser fix would never reach them.
+Starts once Travian support has said that an extension which reads a page on the player's press is allowed. Members cannot be asked to load a folder in developer mode, and an extension installed that way gets no updates, so a parser fix would never reach them.
 
 Owner tasks:
 
 - [ ] Get a domain for Testudo and add it as a redirect in the Discord developer portal. The extension is built for one address and the store listing needs a privacy policy on it, so this comes first. The temporary address is also blocked by at least one internet provider's DNS.
 - [ ] Open a Chrome Web Store developer account and a Firefox add-on account.
-- [ ] Keep Travian support's written answer on file.
+- [x] Keep Travian support's written answer on file. It is quoted under Hard constraints.
+- [ ] Get Travian support's answer on reading a page when the player presses a button, and add it there.
 
 Agent tasks:
 
 - [ ] Move the server and the extension to the domain.
 - [ ] Write the privacy policy page: what the extension reads, where it goes, who sees it.
-- [ ] Write the listing texts and the reasons for each permission. The extension only reads pages the player opened and sends nothing to Travian.
+- [ ] Write the listing texts and the reasons for each permission. The extension reads a page only when the player presses Send and sends nothing to Travian.
 - [ ] Chrome, and with it Edge and the other Chromium browsers: an unlisted Web Store listing, installed from a link on the onboarding page.
 - [ ] Firefox: a build signed by Mozilla and distributed from Testudo itself, without a listing.
 - [ ] Submit about a week before members are to start, since a review can take days or come back with questions.
@@ -160,12 +164,12 @@ Saved game pages hold the owner's account details and stay out of the repository
 
 ### The loop
 
-1. A member opens their rally point as usual. The extension reads the incoming attacks and sends them to the backend.
+1. A member opens their rally point and presses Send in the extension. The extension reads the incoming attacks and sends them to the backend.
 2. The backend creates a draft call per attacked village, grouping all attacks on that village.
 3. The attacked member or a def leader confirms the draft and sets how much defense is needed.
 4. The bot posts the call in the group's def channel with target, landing time, amount needed and progress.
 5. Members click "I'm sending" on the Discord message, then send troops in the game.
-6. The sender's extension reads the outgoing reinforcement on their next rally point view and the backend adds it to the call.
+6. The sender presses Send on their rally point, the extension reads the outgoing reinforcement and the backend adds it to the call.
 7. The bot edits the same message as progress changes.
 8. The call closes when the attack lands or when someone cancels it. A filled call stays open until then, because troops already on their way still need recording.
 
@@ -174,7 +178,7 @@ Saved game pages hold the owner's account details and stay out of the repository
 Extension, for Chrome and Firefox:
 
 - Parse the rally point's incoming attacks and outgoing reinforcements, and the village list with the number of attacks on their way to each village.
-- Show connection state and last sync time in the popup. No other interface.
+- A popup with the connection state, a Send this page button, what came of the last press, and the last sync time. No other interface, and nothing in the game page.
 - Report a parser that cannot read a page: which parser, the page's path, the name of the error and the extension's version, which is the version of the parsers built into it. Nothing from the page itself. The owner sees the reports, counted, on the settings page.
 
 Backend:
@@ -198,7 +202,7 @@ Web UI:
 - Group creation: an admin adds the bot to their Discord server, then picks that server, the gameworld, and the def channel. Roles are given afterwards, on the group's settings page.
 - A dashboard per group as the main page, with a group selector at the top: the drafts and open calls, and the alliance's status (members, synced accounts, how much of the alliance on the map is synced). Only def leaders and admins get the status, and only while a player of the alliance is still missing.
 - A settings page per group for its admins: the group's alliance, the def channel, how near a defender must be to be pinged, who has which role and who is a defender.
-- On the dashboard, the villages under attack: those whose attack count, read from the game's village list on every page view, was above zero within the last day, each with how old that reading is and a link to call for defense or to the call already out.
+- On the dashboard, the villages under attack: those whose attack count, read from the game's village list on every page a member sends, was above zero within the last day, each with how old that reading is and a link to call for defense or to the call already out.
 - On the dashboard, a member's own readiness as shields: the extension connected, and everything it reads for their accounts less than 24 hours old. Each new kind of capture adds a shield.
 - A page per call showing who sent what.
 - A form to create a call by hand from coordinates, landing time and amount.
@@ -216,9 +220,10 @@ Web UI:
 ### Acceptance criteria
 
 - A new member gets from a Discord link to a connected extension in under 2 minutes without written instructions.
-- An incoming attack appears as a draft within 10 seconds of the member opening their rally point.
-- Repeated views of the same attack never create a second draft.
-- A reinforcement seen by the extension updates the call's Discord message within 10 seconds.
+- An incoming attack appears as a draft within 10 seconds of the member sending their rally point.
+- Sending the same attack again never creates a second draft.
+- A reinforcement sent with the extension updates the call's Discord message within 10 seconds.
+- Opening game pages without pressing Send sends nothing, which a test checks.
 - A call closes on its own at landing time and its message shows the final result.
 - Only the attacked member, def leaders and admins can confirm or cancel a call.
 - Every parser has tests that run against saved game pages.
@@ -291,7 +296,7 @@ Settled with the owner on 2026-12-03, except where marked pending.
 | Extension distribution before phase 5 | Unlisted store listings shared by link | Members install normally and get updates without a public launch |
 | Data retention | Delete a gameworld's data 30 days after it ends | Limits what is held and what can leak |
 | Product name | Testudo | Needed before store listings and the Discord application |
-| Travian's answer on the extension | Pending | Blocks giving the extension to members |
+| Travian's answer on the extension | Reading pages by itself is prohibited, recorded 2026-12-07. Reading on a press: pending | Blocks giving the extension to members |
 
 ## Risks
 

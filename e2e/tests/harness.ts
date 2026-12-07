@@ -1,6 +1,6 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto'
 import { fileURLToPath } from 'node:url'
-import { chromium, type BrowserContext } from '@playwright/test'
+import { chromium, type BrowserContext, type Page } from '@playwright/test'
 import pg from 'pg'
 
 export const WEB_URL = 'http://localhost:5173'
@@ -23,6 +23,42 @@ export function launchWithExtension(path: string, proxy?: string) {
     args: [`--disable-extensions-except=${path}`, `--load-extension=${path}`],
     proxy: proxy ? { server: proxy, bypass: 'localhost' } : undefined,
   })
+}
+
+declare const chrome: {
+  action: { openPopup(): Promise<void> }
+  extension: { getViews(filter: { type: 'popup' }): Window[] }
+}
+
+// The player's press on Send, over the given page: opens the extension's popup the
+// way a click on its toolbar icon does, presses the button, and returns what the
+// popup then says. Playwright does not see a popup opened that way, but another
+// page of the extension does, so the press is made from one.
+export async function sendPage(context: BrowserContext, page: Page) {
+  const insider = await context.newPage()
+  await insider.goto(`chrome-extension://${extensionId(testudoExtension)}/popup.html`)
+  await page.bringToFront()
+  const [worker] = context.serviceWorkers()
+  await worker!.evaluate(() => chrome.action.openPopup())
+  const said = await insider.evaluate(async () => {
+    const [popup] = chrome.extension.getViews({ type: 'popup' })
+    const button = popup!.document.getElementById('send') as HTMLButtonElement
+    const outcome = popup!.document.getElementById('outcome')!
+    const until = async (done: () => boolean) => {
+      for (let waited = 0; !done(); waited += 50) {
+        if (waited > 10_000) throw new Error(`the popup says: ${popup!.document.body.innerText}`)
+        await new Promise((resolve) => setTimeout(resolve, 50))
+      }
+    }
+    await until(() => !button.hidden)
+    button.click()
+    await until(() => !button.disabled && outcome.textContent !== '')
+    const text = popup!.document.body.innerText
+    popup!.close()
+    return text
+  })
+  await insider.close()
+  return said
 }
 
 export async function createSignedInUser() {

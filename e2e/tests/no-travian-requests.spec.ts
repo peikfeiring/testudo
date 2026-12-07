@@ -7,12 +7,13 @@ import {
   createSignedInUser,
   extensionId,
   launchWithExtension,
+  sendPage,
   testudoExtension,
   WEB_URL,
 } from './harness.ts'
 
-// The hard constraint in plan.md: the extension only reads pages the player has
-// opened. It never sends a request to a Travian server.
+// The hard constraints in plan.md: the extension reads a game page only when the
+// player presses Send, and it never sends a request to a Travian server.
 //
 // The browser's whole network goes through a recording proxy that also plays the
 // part of the game, so the only Travian requests that may appear are the pages
@@ -110,11 +111,10 @@ test('the extension sends no request to a Travian host', async () => {
     for (const url of playerNavigations) {
       await page.goto(url)
       await expect(page.getByText('Game page')).toBeVisible()
+      expect(await sendPage(context, page)).toContain(
+        'Sample Player on ts8.x1.europe.travian.com is not synced',
+      )
     }
-
-    const popup = await context.newPage()
-    await popup.goto(`chrome-extension://${extensionId(testudoExtension)}/popup.html`)
-    await expect(popup.getByText('Sample Player on ts8.x1.europe.travian.com is not synced')).toBeVisible()
 
     await page.waitForTimeout(QUIET_MS)
     expect(travianRequests).toEqual(playerNavigations)
@@ -124,7 +124,7 @@ test('the extension sends no request to a Travian host', async () => {
   }
 })
 
-test('opening a game page syncs the account to the member\'s group, and the dashboard says how fresh it is', async () => {
+test('a game page is read when the member presses Send and not before, and the dashboard says how fresh it is', async () => {
   const user = await createSignedInUser()
   const context = await launchWithExtension(testudoExtension, proxyUrl)
   try {
@@ -141,13 +141,19 @@ test('opening a game page syncs the account to the member\'s group, and the dash
     await page.goto(`http://${host}/dorf1.php`)
     await expect(page.getByText('Game page')).toBeVisible()
 
-    const popup = await context.newPage()
-    await expect(async () => {
-      await popup.goto(`chrome-extension://${extensionId(testudoExtension)}/popup.html`)
-      await expect(
-        popup.getByText(`Last sync: Sample Player on ${host} to Sample Group`),
-      ).toBeVisible({ timeout: 1000 })
-    }).toPass()
+    // Travian forbids collecting from the game automatically: an open game page
+    // alone sends nothing.
+    await page.waitForTimeout(QUIET_MS)
+    const unsent = await user.db.query('select 1 from accounts where group_id = $1', [groupId])
+    expect(unsent.rows).toEqual([])
+    const idle = await context.newPage()
+    await idle.goto(`chrome-extension://${extensionId(testudoExtension)}/popup.html`)
+    await expect(idle.getByText('Nothing sent yet')).toBeVisible()
+    await idle.close()
+
+    const said = await sendPage(context, page)
+    expect(said).toContain('Sent\n')
+    expect(said).toContain(`Last sync: Sample Player on ${host} to Sample Group`)
 
     const stored = await user.db.query(
       `select v.name, v.x, v.y, v.incoming_attacks from villages v join accounts a on a.id = v.account_id
@@ -202,18 +208,17 @@ test('troops the member sent to a village with a call show on the call as verifi
     await expect(page.getByText('Extension: connected')).toBeVisible()
     await page.goto(`http://${host}/rally-point.php`)
     await expect(page.getByText('Game page')).toBeVisible()
+    expect(await sendPage(context, page)).toContain('Sent\n')
 
     // 120 units that eat one crop each and 10 that eat two.
-    await expect(async () => {
-      await page.goto(`${WEB_URL}/calls/${call.rows[0].id}`)
-      await expect(page.getByText('140 of 1,000 sent')).toBeVisible({ timeout: 1000 })
-    }).toPass()
+    await page.goto(`${WEB_URL}/calls/${call.rows[0].id}`)
+    await expect(page.getByText('140 of 1,000 sent')).toBeVisible()
     await expect(page.getByText('Verified', { exact: true })).toBeVisible()
 
-    // The member looks at the rally point again: the same troops are not counted twice.
+    // The member sends the rally point again: the same troops are not counted twice.
     await page.goto(`http://${host}/rally-point.php`)
     await expect(page.getByText('Game page')).toBeVisible()
-    await page.waitForTimeout(QUIET_MS)
+    expect(await sendPage(context, page)).toContain('Sent\n')
     const stored = await user.db.query(
       'select upkeep, verified, def_call_id from reinforcements where group_id = $1',
       [groupId],
@@ -226,7 +231,7 @@ test('troops the member sent to a village with a call show on the call as verifi
   }
 })
 
-test('a game page the parser cannot read is reported to the backend, and the player sees nothing of it', async () => {
+test('a game page the parser cannot read is reported to the backend, and nothing of it shows in the game', async () => {
   const user = await createSignedInUser()
   const context = await launchWithExtension(testudoExtension, proxyUrl)
   let gameworld: string | undefined
@@ -250,6 +255,9 @@ test('a game page the parser cannot read is reported to the backend, and the pla
     for (const url of playerNavigations) {
       await page.goto(url)
       await expect(page.getByText('Game page')).toBeVisible()
+      expect(await sendPage(context, page)).toContain(
+        'Testudo could not read this page. The problem was reported.',
+      )
     }
 
     const { version } = JSON.parse(readFileSync(`${testudoExtension}/manifest.json`, 'utf8'))

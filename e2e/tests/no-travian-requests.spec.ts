@@ -162,8 +162,10 @@ test('opening a game page syncs the account to the member\'s group, and the dash
     await expect(page.getByRole('heading', { name: 'Villages under attack' })).toBeVisible()
     await expect(page.getByText('2 attacks')).toBeVisible()
 
+    // Half an hour past 25: the age is worked out against the browser's clock, which
+    // need not agree with the database's to the second.
     await user.db.query(
-      "update accounts set villages_captured_at = now() - interval '25 hours' where group_id = $1",
+      "update accounts set villages_captured_at = now() - interval '25 hours 30 minutes' where group_id = $1",
       [groupId],
     )
     await page.reload()

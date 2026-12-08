@@ -127,6 +127,13 @@
       "when": 1796391439593,
       "tag": "0017_incoming_attacks",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1796715133823,
+      "tag": "0018_no_extension_tokens",
+      "breakpoints": true
     }
   ]
 }

@@ -3,8 +3,8 @@ import type { Shield } from './Formation.tsx'
 
 const FRESH_MS = 24 * 60 * 60 * 1000
 
-// Everything the extension reads from the game, each of which has to be fresh for
-// a member to be all set. A new kind of capture is a new line here.
+// Everything read from the game pages a member pastes, each of which has to be
+// fresh for them to be all set. A new kind of capture is a new line here.
 const CAPTURES: { kind: CaptureKind; name: string; what: string }[] = [
   { kind: 'villages', name: 'Villages', what: 'village list' },
 ]
@@ -20,23 +20,10 @@ export function span(ms: number) {
   return `${Math.floor(hours / 24)} days`
 }
 
-// What a member needs in place for Testudo to be of use to their group: the
-// extension connected, and nothing it reads for their accounts older than a day.
-export function readiness(
-  extensionConnected: boolean,
-  mine: GroupStatus['mine'],
-  now: number,
-): Check[] {
-  const checks: Check[] = [
-    {
-      name: 'Extension',
-      state: extensionConnected ? 'connected' : 'not connected',
-      locked: extensionConnected,
-      advice: extensionConnected
-        ? undefined
-        : 'The Testudo extension is not connected in this browser. Install it and this page notices it by itself.',
-    },
-  ]
+// What a member needs in place for Testudo to be of use to their group: nothing
+// read for their accounts older than a day.
+export function readiness(mine: GroupStatus['mine'], now: number): Check[] {
+  const checks: Check[] = []
   for (const { kind, name, what } of CAPTURES) {
     const unread = mine.find((account) => account.captures[kind] === null)
     const [oldest] = mine
@@ -48,7 +35,7 @@ export function readiness(
         name,
         state: 'not read yet',
         locked: false,
-        advice: `${whose} has not been read yet. Open the game, click the Testudo extension and press Send this page.`,
+        advice: `${whose} has not been read yet. Copy a page in the game and paste it under Send a game page.`,
       })
       continue
     }
@@ -60,7 +47,7 @@ export function readiness(
             name,
             state: `${span(age)} old`,
             locked: false,
-            advice: `The ${what} of ${oldest.account} was last read ${span(age)} ago. Open the game, click the Testudo extension and press Send this page.`,
+            advice: `The ${what} of ${oldest.account} was last read ${span(age)} ago. Copy a page in the game and paste it under Send a game page.`,
           },
     )
   }

@@ -1,3 +1,5 @@
+import { whole } from './page.ts'
+
 export type Coordinates = { x: number; y: number }
 
 // Troops the player has sent to reinforce a village, as the rally point lists them
@@ -28,14 +30,6 @@ function fieldOf(link: Element | null): Coordinates {
   }
 }
 
-// Numbers on the page come wrapped in direction marks, with a typographic minus
-// and with separators between thousands.
-function whole(element: Element | null | undefined) {
-  const digits = element!.textContent!.replace(/−/g, '-').replace(/[^\d-]/g, '')
-  if (!/^-?\d+$/.test(digits)) throw new Error('a number is missing')
-  return Number(digits)
-}
-
 function unitName(icon: Element) {
   const name = [...icon.classList].find((token) => /^u(\d+|hero)$/.test(token))
   if (!name) throw new Error('a unit has no name')
@@ -44,8 +38,8 @@ function unitName(icon: Element) {
 
 function reinforcement(table: Element): SentReinforcement {
   const origin = {
-    x: whole(table.querySelector('th.coords .coordinateX')),
-    y: whole(table.querySelector('th.coords .coordinateY')),
+    x: whole(table.querySelector('th.coords .coordinateX')?.textContent),
+    y: whole(table.querySelector('th.coords .coordinateY')?.textContent),
   }
   // The destination is only given as a link to its field on the map. The player's
   // own village is given both ways, which shows whether this map is numbered as
@@ -62,7 +56,7 @@ function reinforcement(table: Element): SentReinforcement {
   }
   const units: Record<string, number> = {}
   icons.forEach((icon, position) => {
-    const count = whole(counts[position])
+    const count = whole(counts[position]?.textContent)
     if (count > 0) units[unitName(icon)] = count
   })
 

@@ -13,6 +13,7 @@
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
+    "@testudo/parsers": "workspace:*",
     "@testudo/protocol": "workspace:*",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",

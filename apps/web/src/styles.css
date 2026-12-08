@@ -702,6 +702,23 @@ body {
   color: #8a968e;
 }
 
+.paste {
+  display: block;
+  width: 100%;
+  padding: 0.625rem 0.75rem;
+  border: 1px dashed var(--muted);
+  border-radius: 8px;
+  background: var(--field);
+  color: var(--ink);
+  font: inherit;
+  resize: none;
+}
+
+.paste-said {
+  min-height: 1.5em;
+  margin: 0.75rem 0 0;
+}
+
 .form-actions {
   display: flex;
   flex-wrap: wrap;

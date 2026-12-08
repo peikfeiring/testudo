@@ -268,7 +268,7 @@ export async function setPledge(
   return null
 }
 
-// Troops a member says they sent, for members without the extension. They count
+// Troops a member says they sent, without pasting their rally point. They count
 // toward the call and stay marked as unverified.
 export async function logSentTroops(
   userId: number,
@@ -411,8 +411,8 @@ export const calls = new Hono<{ Variables: { user: SessionUser } }>()
         409,
       )
     }
-    // Troops the extension saw leave for this village before anybody called for
-    // them, and that are still on their way, count toward the call.
+    // Troops a pasted rally point showed leaving for this village before anybody
+    // called for them, and that are still on their way, count toward the call.
     await db
       .update(reinforcements)
       .set({ defCallId: created.id })

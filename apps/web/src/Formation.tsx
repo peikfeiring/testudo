@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 
 export type Shield = { name: string; state: string; locked: boolean }
 
-// The three things a member needs before Testudo works for them, drawn as shields.
+// The things a member needs before Testudo works for them, drawn as shields.
 // A shield that is not yet in place hangs out of line; it drops into the wall when
 // its condition becomes true.
 export function Shields({ shields, compact = false }: { shields: Shield[]; compact?: boolean }) {

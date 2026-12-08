@@ -1,7 +1,8 @@
 import { gameworldFromUrl } from '@testudo/parsers'
 import type { Capture, IngestResult, Parser, ParserFailure } from '@testudo/protocol'
-import { and, eq, gte, inArray, notInArray, sql } from 'drizzle-orm'
+import { and, eq, gte, inArray, notInArray, or, sql } from 'drizzle-orm'
 import { Hono } from 'hono'
+import { sessionUser } from './auth.ts'
 import { publishCall } from './calls.ts'
 import { db } from './db/client.ts'
 import {
@@ -16,7 +17,6 @@ import {
   reinforcements,
   villages,
 } from './db/schema.ts'
-import { extensionUser } from './extension.ts'
 import { syncMembershipsIfStale } from './memberships.ts'
 import { arrivalTime, upkeepOf } from './units.ts'
 
@@ -108,7 +108,7 @@ function readFailure(body: unknown): ParserFailure | null {
 
 export const ingest = new Hono()
   .post('/failures', async (c) => {
-    const user = await extensionUser(c)
+    const user = await sessionUser(c)
     if (!user) return c.json({ error: 'unauthenticated' }, 401)
     const failure = readFailure(await c.req.json().catch(() => null))
     if (!failure) return c.json({ error: 'malformed report' }, 400)
@@ -131,7 +131,7 @@ export const ingest = new Hono()
     return c.body(null, 204)
   })
   .post('/', async (c) => {
-  const user = await extensionUser(c)
+  const user = await sessionUser(c)
   if (!user) return c.json({ error: 'unauthenticated' }, 401)
   const capture = readCapture(await c.req.json().catch(() => null))
   if ('malformed' in capture) {
@@ -150,12 +150,22 @@ export const ingest = new Hono()
   if (!group) return c.json<IngestResult>({ synced: false, reason: 'no_group' })
 
   // The page does not carry the player's id, but the map import does. A player who
-  // registered after the last import is not on it yet.
+  // registered after the last import is not on it yet. Nor does a pasted page say
+  // which gameworld it is from, so a player of that name is not enough: one of the
+  // villages on the page has to be theirs on this gameworld's map.
   const [onMap] = await db
     .select({ travianPlayerId: mapVillages.travianPlayerId })
     .from(mapVillages)
     .where(
-      and(eq(mapVillages.gameworldId, group.gameworldId), eq(mapVillages.playerName, ownPlayer.name)),
+      and(
+        eq(mapVillages.gameworldId, group.gameworldId),
+        eq(mapVillages.playerName, ownPlayer.name),
+        or(
+          ...ownPlayer.villages.map((village) =>
+            and(eq(mapVillages.x, village.x), eq(mapVillages.y, village.y)),
+          ),
+        ),
+      ),
     )
     .limit(1)
   if (!onMap) return c.json<IngestResult>({ synced: false, reason: 'account_not_on_map' })
@@ -190,8 +200,7 @@ export const ingest = new Hono()
     )
     for (const village of ownPlayer.villages) {
       const { name, x, y, incomingAttacks } = village
-      // An older extension reads no attack count, and must not wipe one that a
-      // newer extension of the same account has just stored.
+      // A page that gives no attack count must not wipe one already stored.
       const read =
         incomingAttacks === undefined
           ? { name, x, y }

@@ -148,7 +148,7 @@ export function NewCall({ group }: { group: Group }) {
                   {target === undefined
                     ? mine.length > 0
                       ? 'The coordinates of the village under attack.'
-                      : 'The coordinates of the village under attack. Your own villages are offered here once the extension has read them.'
+                      : 'The coordinates of the village under attack. Your own villages are offered here once you have pasted a game page into Testudo.'
                     : target
                       ? `${target.name}, a village of ${target.player}.`
                       : 'The map has no village there. It updates once a day, so check the coordinates unless the village is new.'}

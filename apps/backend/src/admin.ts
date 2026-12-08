@@ -11,7 +11,7 @@ const MAX_ALLOWED = 500
 const MAX_FAILURES = 100
 
 // The owner is whoever runs this Testudo, named by Discord user id in the settings.
-// They decide who may create groups, and see where the extension's parsers fail.
+// They decide who may create groups, and see where the parsers fail on pasted pages.
 export const admin = new Hono()
   .use(async (c, next) => {
     const user = await sessionUser(c)

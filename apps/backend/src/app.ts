@@ -4,7 +4,6 @@ import { admin } from './admin.ts'
 import { auth, sessionUser } from './auth.ts'
 import { calls } from './calls.ts'
 import { env } from './env.ts'
-import { extension } from './extension.ts'
 import { groupRoutes } from './groups.ts'
 import { ingest } from './ingest.ts'
 
@@ -12,7 +11,6 @@ export const app = new Hono()
   .get('/api/health', (c) => c.json({ ok: true }))
   .route('/api/auth', auth)
   .route('/api/admin', admin)
-  .route('/api/extension', extension)
   .route('/api/ingest', ingest)
   .route('/api/calls', calls)
   .route('/api', groupRoutes)

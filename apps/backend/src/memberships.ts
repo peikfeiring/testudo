@@ -73,8 +73,8 @@ export async function syncMemberships(user: { id: number; discordUserId: string 
 const FRESH_MS = 10 * 60 * 1000
 
 // Each sync asks Discord about the user, which is too slow and too rate-limited to
-// do on every request from the extension. So those requests accept memberships up
-// to ten minutes old, and that is how long a removed member can keep syncing.
+// do on every request. So requests accept memberships up to ten minutes old, and
+// that is how long a removed member can keep using a group.
 export async function syncMembershipsIfStale(user: { id: number; discordUserId: string }) {
   const [row] = await db
     .select({ syncedAt: users.membershipsSyncedAt })

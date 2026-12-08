@@ -1,13 +1,11 @@
 import type { OwnPlayer, SentReinforcement } from '@testudo/parsers'
 
-// Pairing messages, exchanged with window.postMessage on the web UI's own pages.
-// The web UI sends one without a token to ask the extension to announce itself.
-export type WebMessage = { from: 'testudo-web'; token?: string }
-export type ExtensionMessage = { from: 'testudo-extension'; paired: boolean }
-
-// What the extension sends to the backend after reading a game page. Every page
-// names the account and its villages. The reinforcements on their way out of a
-// village are there when the page showed any, which the rally point does.
+// What the web UI sends to the backend after reading a game page that a member
+// copied in the game and pasted into Testudo. The page itself stays in the
+// browser. Every page names the account and its villages. The reinforcements on
+// their way out of a village are there when the page showed any, which the rally
+// point does. A pasted page does not say which gameworld it is from, so that is
+// the gameworld of the group it was pasted into.
 export type Capture = {
   gameworld: string
   ownPlayer: OwnPlayer
@@ -21,17 +19,19 @@ export type IngestResult =
   | { synced: true; group: string; account: string }
   | { synced: false; reason: 'no_group' | 'account_not_on_map' }
 
-// What the extension sends when a parser could not read a game page, so that a game
-// update that breaks one is noticed. It names the page and carries nothing from it.
+// What the web UI sends when a parser could not read a pasted game page, so that a
+// game update that breaks one is noticed. It names the page and carries nothing
+// from it.
 export type ParserFailure = {
   gameworld: string
   parser: string
-  // The path of the game page, like /dorf1.php.
+  // What kind of page it was, by the names the page gives its own content, like
+  // /build.buildRallyPoint. A pasted page has no address.
   page: string
   // The name of the error thrown, or 'malformed capture' when the parser ran but
   // the backend could not accept what it read.
   error: string
-  // Of the extension, and so of the parsers built into it.
+  // The day the web UI was built, and so which parsers it has.
   version: string
 }
 
@@ -98,7 +98,7 @@ export type GroupStatus = {
   coverage?: {
     // People in the group who have signed in or answered a call.
     members: number
-    // Travian accounts synced by the extension. Population comes from the map import.
+    // Travian accounts read from pasted pages. Population comes from the map import.
     accounts: { name: string; villages: number; population: number }[]
     // The alliance an admin linked the group to, as the map shows it. Null until one
     // is chosen, and again if the alliance is gone from the map.
@@ -112,8 +112,8 @@ export type GroupStatus = {
       syncedPlayers: number
     } | null
   }
-  // Villages of the group that had attacks on their way when the extension last
-  // read them, if that was within the last day. callId is the call in progress for
+  // Villages of the group that had attacks on their way when a pasted page last
+  // told of them, if that was within the last day. callId is the call in progress for
   // the village, if there is one.
   underAttack: {
     village: string
@@ -124,8 +124,8 @@ export type GroupStatus = {
     readAt: string
     callId: number | null
   }[]
-  // The accounts the asking user plays in this group, with when the extension last
-  // read each kind of thing from the game for it. Null: never.
+  // The accounts the asking user plays in this group, with when each kind of thing
+  // was last read from a pasted page for it. Null: never.
   mine: { account: string; captures: Record<CaptureKind, string | null> }[]
 }
 

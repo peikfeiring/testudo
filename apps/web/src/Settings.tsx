@@ -132,8 +132,8 @@ export function Settings({ onChanged }: { onChanged: () => void }) {
       <section className="section">
         <h2 className="section-title">Parser failures</h2>
         <p className="section-hint">
-          Game pages the extension could not read, which is what a Travian update that changes a
-          page looks like. A report names the page and carries nothing from it.
+          Pasted game pages that could not be read, which is what a Travian update that changes a
+          page looks like. A report names the kind of page and carries nothing from it.
         </p>
         <div className="card">
           {failures?.length === 0 ? (
@@ -149,7 +149,7 @@ export function Settings({ onChanged }: { onChanged: () => void }) {
                     {failure.parser} on {failure.page}
                   </span>
                   <span className="row-meta">
-                    {failure.error} · extension {failure.version} · {failure.gameworld}
+                    {failure.error} · build {failure.version} · {failure.gameworld}
                   </span>
                   <span className="row-meta row-end">
                     {failure.count === 1 ? 'once' : `${failure.count.toLocaleString('en')} times`},

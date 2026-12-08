@@ -1,8 +1,9 @@
 import type { DefCall, GroupStatus } from '@testudo/protocol'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState, type ClipboardEvent } from 'react'
 import { amount, coordinates, Countdown, Progress, Wall } from './callParts.tsx'
 import { Shields } from './Formation.tsx'
 import { ROLE_LABEL, type Conflict, type Group } from './Groups.tsx'
+import { sendPastedPage, type Pasted } from './paste.ts'
 import { readiness, span } from './readiness.ts'
 import { Link } from './route.tsx'
 
@@ -11,17 +12,76 @@ const REFRESH_MS = 10_000
 const plural = (count: number, one: string, many = `${one}s`) =>
   `${amount(count)} ${count === 1 ? one : many}`
 
-export function Dashboard({
-  group,
-  extensionConnected,
-  conflicts,
-}: {
-  group: Group
-  extensionConnected: boolean
-  conflicts: Conflict[]
-}) {
+const COPY_AGAIN =
+  'In the game, select the whole page and copy it, then paste it here: Ctrl+A, Ctrl+C and Ctrl+V, with ⌘ for Ctrl on a Mac.'
+
+function pastedText(pasted: Pasted, gameworld: string) {
+  if (pasted.outcome === 'not_a_page') return `That is not a page of the game. ${COPY_AGAIN}`
+  if (pasted.outcome === 'unreadable') {
+    return 'Testudo could not read this page. The problem was reported.'
+  }
+  if (pasted.outcome === 'not_sent') return 'The page did not reach Testudo. Paste it again.'
+  const { result, account } = pasted
+  if (!result.synced) {
+    return result.reason === 'no_group'
+      ? 'You are no longer in this group.'
+      : `Testudo does not find ${account} with these villages on the map of ${gameworld}. A new account can take a day to appear. A page from another gameworld belongs in that gameworld's group.`
+  }
+  const troops = pasted.troopsUnread
+    ? '. The troops on the page could not be read, and the problem was reported'
+    : pasted.reinforcements > 0
+      ? ` and ${plural(pasted.reinforcements, 'reinforcement')} on the way`
+      : ''
+  return `Read ${account}: ${plural(pasted.villages, 'village')}${troops}.`
+}
+
+// Travian forbids any tool to read the game itself, in the browser or out of it.
+// What it allows is that the player copies a page and pastes it into a tool.
+function SendPage({ group, onSent }: { group: Group; onSent: () => void }) {
+  const [said, setSaid] = useState('')
+
+  async function pasted(event: ClipboardEvent<HTMLTextAreaElement>) {
+    event.preventDefault()
+    // Copying a page puts it on the clipboard as markup, which is what can be read.
+    const html =
+      event.clipboardData.getData('text/html') || event.clipboardData.getData('text/plain')
+    setSaid('Reading')
+    setSaid(pastedText(await sendPastedPage(html, group.gameworld), group.gameworld))
+    onSent()
+  }
+
+  return (
+    <section className="section">
+      <h2 className="section-title">Send a game page</h2>
+      <p className="section-hint">
+        Travian lets no tool read the game, so you bring the page here. {COPY_AGAIN} Any page
+        brings your villages up to date. The rally point's overview also brings the troops you
+        have on their way.
+      </p>
+      <div className="card">
+        <div className="card-body">
+          <textarea
+            className="paste"
+            aria-label="Paste a game page"
+            placeholder="Click here and paste"
+            rows={2}
+            value=""
+            onChange={() => {}}
+            onPaste={(event) => void pasted(event)}
+          />
+          <p className="paste-said" role="status">
+            {said}
+          </p>
+        </div>
+      </div>
+    </section>
+  )
+}
+
+export function Dashboard({ group, conflicts }: { group: Group; conflicts: Conflict[] }) {
   const [calls, setCalls] = useState<DefCall[] | null>(null)
   const [status, setStatus] = useState<GroupStatus | null>(null)
+  const reload = useRef(() => {})
 
   useEffect(() => {
     setCalls(null)
@@ -35,11 +95,12 @@ export function Dashboard({
         .then((body) => body && setStatus(body))
     }
     load()
+    reload.current = load
     const timer = setInterval(load, REFRESH_MS)
     return () => clearInterval(timer)
   }, [group.id])
 
-  const checks = status ? readiness(extensionConnected, status.mine, Date.now()) : []
+  const checks = status ? readiness(status.mine, Date.now()) : []
   const inPlace = checks.filter((check) => check.locked).length
   const coverage = status?.coverage
   const alliance = coverage?.alliance
@@ -92,8 +153,8 @@ export function Dashboard({
         <section className="section">
           <h2 className="section-title">Villages under attack</h2>
           <p className="section-hint">
-            As the game showed it when each player last sent a page from it. An attack that has
-            landed stays listed until that player sends a page again.
+            As the game showed it on the last page each player sent. An attack that has landed
+            stays listed until that player sends a page again.
           </p>
           <div className="card">
             <ul className="rows">
@@ -157,6 +218,8 @@ export function Dashboard({
         </div>
       </section>
 
+      <SendPage group={group} onSent={() => reload.current()} />
+
       {coverage && !everyoneJoined && (
         <section className="section">
           <h2 className="section-title">Alliance status</h2>
@@ -209,8 +272,7 @@ export function Dashboard({
             )}
             {coverage.accounts.length === 0 ? (
               <p className="empty card-results">
-                No account is synced yet. One appears when a member sends a game page with the
-                extension.
+                No account is synced yet. One appears when a member sends a game page.
               </p>
             ) : (
               <ul className="rows card-results">

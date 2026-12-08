@@ -68,15 +68,6 @@ export const sessions = pgTable('sessions', {
   expiresAt: instant().notNull(),
 })
 
-export const extensionTokens = pgTable('extension_tokens', {
-  // SHA-256 of the token the extension holds. Deleting the row revokes the extension.
-  id: text().primaryKey(),
-  userId: ref()
-    .notNull()
-    .references(() => users.id, { onDelete: 'cascade' }),
-  createdAt: instant().notNull().defaultNow(),
-})
-
 export const groups = pgTable(
   'groups',
   {
@@ -144,7 +135,7 @@ export const accounts = pgTable(
     groupId: groupId(),
     travianPlayerId: integer().notNull(),
     name: text().notNull(),
-    // When the extension last read this account's village list from a game page.
+    // When this account's village list was last read from a pasted game page.
     villagesCapturedAt: instant(),
   },
   (t) => [unique().on(t.groupId, t.travianPlayerId)],
@@ -176,8 +167,8 @@ export const villages = pgTable(
     name: text().notNull(),
     x: smallint().notNull(),
     y: smallint().notNull(),
-    // How many attacks were on their way to the village when the extension last
-    // read that, and when it did. An attack that has landed stays counted until
+    // How many attacks were on their way to the village when a pasted page last
+    // said, and when that was. An attack that has landed stays counted until
     // the player next sends a page, so the count means nothing without its age.
     incomingAttacks: smallint().notNull().default(0),
     attacksReadAt: instant(),

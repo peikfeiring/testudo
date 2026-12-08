@@ -28,7 +28,7 @@ test('an admin links the group to its alliance and sees how much of it is in Tes
 
     await page.goto(WEB_URL)
     await expect(page.getByText('Accounts synced')).toBeVisible()
-    await expect(page.getByText('0 of 2 in place')).toBeVisible()
+    await expect(page.getByText('0 of 1 in place')).toBeVisible()
     await expect(page.getByText('Villages: not read yet')).toBeVisible()
     await page.getByRole('link', { name: 'Choose the alliance' }).click()
     await page.getByLabel('Alliance of this group').selectOption({ label: 'WALL · 2 players' })
@@ -72,7 +72,7 @@ test('somebody who is not a leader of the group does not see who has joined', as
     await user.signIn(context)
 
     await page.goto(WEB_URL)
-    await expect(page.getByText('0 of 2 in place')).toBeVisible()
+    await expect(page.getByText('0 of 1 in place')).toBeVisible()
     await expect(page.getByRole('heading', { name: 'Active def calls' })).toBeVisible()
     await expect(page.getByRole('heading', { name: 'Alliance status' })).toBeHidden()
     await expect(page.getByText('Sample Player')).toBeHidden()

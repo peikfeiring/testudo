@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "e2e": "pnpm --filter @testudo/extension build && node --env-file-if-exists=../apps/backend/.env node_modules/@playwright/test/cli.js test",
+    "e2e": "node --env-file-if-exists=../apps/backend/.env node_modules/@playwright/test/cli.js test",
     "typecheck": "tsc"
   },
   "devDependencies": {

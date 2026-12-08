@@ -15,6 +15,7 @@ const field = (x: number, y: number) => (200 - y) * 401 + (x + 200) + 1
 // A movement as the rally point shows it, with the marks the game puts around numbers.
 const movement = ({
   kind = 'outSupply',
+  site = '',
   home = field(12, -34),
   coordinates = ['(‭12‬', '‭−‭34‬‬)'],
   to = field(-7, 150),
@@ -25,8 +26,8 @@ const movement = ({
 } = {}) => `
 <table class="troop_details ${kind}">
   <thead><tr>
-    <td class="role"><a href="/map?d=${home}">Hold</a></td>
-    <td colspan="11" class="troopHeadline"><a href="/map?d=${to}">Reinforcement for Mill</a></td>
+    <td class="role"><a href="${site}/map?d=${home}">Hold</a></td>
+    <td colspan="11" class="troopHeadline"><a href="${site}/map?d=${to}">Reinforcement for Mill</a></td>
   </tr></thead>
   <tbody class="units"><tr>
     <th class="coords">‭<span class="coordinates coordinatesWrapper"><span class="coordinateX">${coordinates[0]}</span><span class="coordinatePipe">|</span><span class="coordinateY">${coordinates[1]}</span></span>‬</th>
@@ -55,10 +56,12 @@ test('reads the reinforcements on their way out of the village', () => {
   ])
 })
 
-test('reads the corners of the map and a clock of twelve hours', () => {
+// A browser copies a link as a full address.
+test('reads the corners of the map, a clock of twelve hours and links as a copied page has them', () => {
   const [sent] = parseOutgoingReinforcements(
     parse(
       movement({
+        site: 'https://ts1.x1.europe.travian.com',
         home: field(-200, 200),
         coordinates: ['(−200', '200)'],
         to: field(200, -200),
@@ -108,6 +111,8 @@ test.skipIf(!existsSync(samples))('reads the reinforcement on the saved page, an
   const page = sample('rally-point-outgoing-reinforcement')
   const own = parseOwnPlayer(page)!.villages.map(({ x, y }) => ({ x, y }))
   const sent = parseOutgoingReinforcements(page)
+  // What a browser puts on the clipboard when that page is copied whole says the same.
+  expect(parseOutgoingReinforcements(sample('clipboard-rally-point-outgoing-reinforcement'))).toEqual(sent)
   expect(sent).toHaveLength(1)
   expect(own).toContainEqual(sent[0]!.origin)
   expect(own).not.toContainEqual(sent[0]!.destination)

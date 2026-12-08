@@ -35,18 +35,17 @@ const run = crypto.randomUUID().slice(0, 8)
 const host = `t${run}.x1.europe.travian.com`
 const member = { id: `member-${run}`, username: 'member' }
 const sitter = { id: `sitter-${run}`, username: 'sitter' }
-const tokens: Record<string, string> = {}
 const sessions: Record<string, string> = {}
 let groupId: number
 
 const capture = (villageList: Capture['ownPlayer']['villages'], name = 'Aldric'): Capture => ({
   gameworld: host,
-  ownPlayer: { name, tribeId: 1, isSitter: false, activeVillageId: villageList[0]!.id, villages: villageList },
+  ownPlayer: { name, villages: villageList },
 })
 const send = (user: { id: string }, body: unknown) =>
   app.request('/api/ingest', {
     method: 'POST',
-    headers: { authorization: `Bearer ${tokens[user.id]}`, 'content-type': 'application/json' },
+    headers: { cookie: sessions[user.id]!, 'content-type': 'application/json' },
     body: JSON.stringify(body),
   })
 const storedVillages = async () =>
@@ -62,11 +61,7 @@ beforeAll(async () => {
     .values({ gameworldId: world!.id, name: 'Shield', discordGuildId: discord.guildId, defChannelId: 'c' })
     .returning()
   groupId = group!.id
-  for (const user of [member, sitter]) {
-    const session = (sessions[user.id] = await signIn(user))
-    const pair = await app.request('/api/extension/pair', { method: 'POST', headers: { cookie: session } })
-    tokens[user.id] = ((await pair.json()) as { token: string }).token
-  }
+  for (const user of [member, sitter]) sessions[user.id] = await signIn(user)
   await db.insert(mapVillages).values({
     gameworldId: world!.id,
     x: 1,
@@ -84,7 +79,7 @@ afterAll(async () => {
   await db.$client.end()
 })
 
-test('refuses a request without a paired extension, and a malformed capture', async () => {
+test('refuses a request from nobody signed in, and a malformed capture', async () => {
   const anonymous = await app.request('/api/ingest', { method: 'POST', body: '{}' })
   expect(anonymous.status).toBe(401)
   expect((await send(member, { gameworld: 'example.com', ownPlayer: {} })).status).toBe(400)
@@ -94,15 +89,15 @@ test('refuses a request without a paired extension, and a malformed capture', as
 test('a parser failure is stored once and counted from then on', async () => {
   const logged = vi.spyOn(console, 'error').mockImplementation(() => {})
   const failure = { gameworld: host, parser: 'ownPlayer', page: '/dorf1.php', error: 'TypeError', version: '0.0.1' }
-  const report = (body: unknown, token = tokens[member.id]) =>
+  const report = (body: unknown, cookie = sessions[member.id]!) =>
     app.request('/api/ingest/failures', {
       method: 'POST',
-      headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+      headers: { cookie, 'content-type': 'application/json' },
       body: JSON.stringify(body),
     })
 
   expect((await report(failure)).status).toBe(204)
-  expect((await report({ ...failure, extra: 'is dropped' }, tokens[sitter.id])).status).toBe(204)
+  expect((await report({ ...failure, extra: 'is dropped' }, sessions[sitter.id])).status).toBe(204)
   expect((await report({ ...failure, version: '0.0.2' })).status).toBe(204)
 
   const stored = await db.select().from(parserFailures).where(eq(parserFailures.gameworld, host))
@@ -122,20 +117,20 @@ test('a parser failure is stored once and counted from then on', async () => {
   await db.delete(parserFailures).where(eq(parserFailures.gameworld, host))
 })
 
-test('a parser failure report needs a paired extension and can say only where the parser failed', async () => {
+test('a parser failure report needs somebody signed in and can say only where the parser failed', async () => {
   const failure = { gameworld: host, parser: 'ownPlayer', page: '/dorf1.php', error: 'TypeError', version: '0.0.1' }
-  const report = (body: unknown, token = tokens[member.id]) =>
+  const report = (body: unknown, cookie = sessions[member.id]!) =>
     app.request('/api/ingest/failures', {
       method: 'POST',
-      headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+      headers: { cookie, 'content-type': 'application/json' },
       body: JSON.stringify(body),
     })
 
-  expect((await report(failure, 'not-a-token')).status).toBe(401)
+  expect((await report(failure, 'session=not-one')).status).toBe(401)
   for (const malformed of [
     { ...failure, gameworld: 'example.com' },
     { ...failure, page: 'dorf1.php' },
-    { ...failure, page: '/build.php?newdid=12345' },
+    { ...failure, page: '/build buildRallyPoint?newdid=12345' },
     { ...failure, error: 'Unexpected token "Aldric" in JSON' },
     { ...failure, version: 'x'.repeat(21) },
     { ...failure, parser: undefined },
@@ -182,7 +177,7 @@ test('the same capture again changes nothing, and a new one replaces the village
 })
 
 test('a sitter updates the account shown on the page, and is linked to it', async () => {
-  await send(sitter, { ...capture([{ id: 10, name: 'Hold', x: 1, y: 1 }]), ownPlayer: { ...capture([{ id: 10, name: 'Hold', x: 1, y: 1 }]).ownPlayer, isSitter: true } })
+  await send(sitter, capture([{ id: 10, name: 'Hold', x: 1, y: 1 }]))
   expect(await db.select().from(accounts).where(eq(accounts.groupId, groupId))).toHaveLength(1)
   expect(await db.select().from(accountUsers).where(eq(accountUsers.groupId, groupId))).toHaveLength(2)
   expect(await storedVillages()).toEqual([{ id: 10, name: 'Hold', x: 1, y: 1 }])
@@ -198,7 +193,7 @@ test('the attacks on their way to a village are stored with the time they were r
   await send(member, capture([{ id: 10, name: 'Hold', x: 1, y: 1, incomingAttacks: 2 }]))
   expect(await hold()).toEqual({ attacks: 2, readAt: expect.toSatisfy(justNow) })
 
-  // An extension from before the count was read sends none, and changes nothing.
+  // A page that gives no count changes nothing.
   const longAgo = new Date('2026-01-01T00:00:00Z')
   await db.update(villages).set({ attacksReadAt: longAgo }).where(eq(villages.groupId, groupId))
   await send(member, capture([{ id: 10, name: 'Hold', x: 1, y: 1 }]))
@@ -366,6 +361,13 @@ test('an account that is not on the map yet is not stored', async () => {
   const res = await send(member, capture([{ id: 50, name: 'Fresh', x: 9, y: 9 }], 'Newcomer'))
   expect(await res.json()).toEqual({ synced: false, reason: 'account_not_on_map' })
   expect(await db.select().from(accounts).where(eq(accounts.groupId, groupId))).toHaveLength(1)
+})
+
+test('a page from another gameworld, where a player has the same name, is not stored', async () => {
+  const before = await storedVillages()
+  const res = await send(member, capture([{ id: 70, name: 'Elsewhere', x: 40, y: 40 }]))
+  expect(await res.json()).toEqual({ synced: false, reason: 'account_not_on_map' })
+  expect(await storedVillages()).toEqual(before)
 })
 
 test('asks Discord about a member at most once per ten minutes', async () => {

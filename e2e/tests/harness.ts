@@ -1,64 +1,26 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto'
-import { fileURLToPath } from 'node:url'
-import { chromium, type BrowserContext, type Page } from '@playwright/test'
+import type { BrowserContext, Page } from '@playwright/test'
 import pg from 'pg'
 
 export const WEB_URL = 'http://localhost:5173'
 
-export const testudoExtension = fileURLToPath(
-  new URL('../../apps/extension/.output/chrome-mv3', import.meta.url),
-)
+// A made-up address for a game page to be at. A browser copies links as full
+// addresses, so the page has to have one of its own.
+const GAME_PAGE = 'http://game.example/build.php'
 
-// Chrome derives an unpacked extension's id from its absolute path.
-export const extensionId = (path: string) =>
-  createHash('sha256')
-    .update(path)
-    .digest('hex')
-    .slice(0, 32)
-    .replace(/./g, (hex) => String.fromCharCode(97 + parseInt(hex, 16)))
-
-export function launchWithExtension(path: string, proxy?: string) {
-  return chromium.launchPersistentContext('', {
-    channel: 'chromium',
-    args: [`--disable-extensions-except=${path}`, `--load-extension=${path}`],
-    proxy: proxy ? { server: proxy, bypass: 'localhost' } : undefined,
-  })
-}
-
-declare const chrome: {
-  action: { openPopup(): Promise<void> }
-  extension: { getViews(filter: { type: 'popup' }): Window[] }
-}
-
-// The player's press on Send, over the given page: opens the extension's popup the
-// way a click on its toolbar icon does, presses the button, and returns what the
-// popup then says. Playwright does not see a popup opened that way, but another
-// page of the extension does, so the press is made from one.
-export async function sendPage(context: BrowserContext, page: Page) {
-  const insider = await context.newPage()
-  await insider.goto(`chrome-extension://${extensionId(testudoExtension)}/popup.html`)
-  await page.bringToFront()
-  const [worker] = context.serviceWorkers()
-  await worker!.evaluate(() => chrome.action.openPopup())
-  const said = await insider.evaluate(async () => {
-    const [popup] = chrome.extension.getViews({ type: 'popup' })
-    const button = popup!.document.getElementById('send') as HTMLButtonElement
-    const outcome = popup!.document.getElementById('outcome')!
-    const until = async (done: () => boolean) => {
-      for (let waited = 0; !done(); waited += 50) {
-        if (waited > 10_000) throw new Error(`the popup says: ${popup!.document.body.innerText}`)
-        await new Promise((resolve) => setTimeout(resolve, 50))
-      }
-    }
-    await until(() => !button.hidden)
-    button.click()
-    await until(() => !button.disabled && outcome.textContent !== '')
-    const text = popup!.document.body.innerText
-    popup!.close()
-    return text
-  })
-  await insider.close()
-  return said
+// Copies a page the way a player does in the game, by selecting all of it and
+// copying, and pastes it into Testudo's dashboard. What Testudo gets is what the
+// browser puts on the clipboard for a copied page.
+export async function copyAndPaste(context: BrowserContext, dashboard: Page, html: string) {
+  await context.route(GAME_PAGE, (route) => route.fulfill({ contentType: 'text/html', body: html }))
+  const game = await context.newPage()
+  await game.goto(GAME_PAGE)
+  await game.keyboard.press('ControlOrMeta+A')
+  await game.keyboard.press('ControlOrMeta+C')
+  await game.close()
+  await context.unroute(GAME_PAGE)
+  await dashboard.getByLabel('Paste a game page').focus()
+  await dashboard.keyboard.press('ControlOrMeta+V')
 }
 
 export async function createSignedInUser() {

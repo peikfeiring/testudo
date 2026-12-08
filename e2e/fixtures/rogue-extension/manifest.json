@@ -1,8 +1,0 @@
-{
-  "manifest_version": 3,
-  "name": "Rogue extension that contacts Travian",
-  "version": "0.0.1",
-  "host_permissions": ["*://*.travian.com/*"],
-  "background": { "service_worker": "background.js" },
-  "content_scripts": [{ "matches": ["*://*.travian.com/*"], "js": ["content.js"] }]
-}

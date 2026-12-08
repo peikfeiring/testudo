@@ -1,0 +1,201 @@
+import { expect, test } from '@playwright/test'
+import { copyAndPaste, createSignedInUser, WEB_URL } from './harness.ts'
+
+// Travian allows no tool to read the game. What it allows is that the player
+// copies a page and pastes it into a tool, so that is how game data gets here.
+
+// The field of the map at these coordinates, as the game's links name it.
+const field = (x: number, y: number) => (200 - y) * 401 + (x + 200) + 1
+
+const village = (id: number, name: string, x: number | string, y: number | string) => `
+<div class="listEntry village" data-did="${id}">
+  <a href="#"><span class="name">${name}</span></a>
+  <span class="coordinatesGrid"><span class="coordinateX">(${x}</span>|<span class="coordinateY">${y})</span></span>
+</div>`
+// A game page as the game lays it out: the account and its villages in the sidebar,
+// and whatever the page itself is about in its content.
+const gamePage = (villages: string, content = '') => `<!doctype html><title>Travian</title>
+<div id="content" class="build buildRallyPoint"><h1>Rally Point</h1>${content}</div>
+<div id="sidebarBoxActiveVillage"><div class="playerName">Sample Player</div></div>
+<div id="sidebarBoxVillageList"><div class="villageList">${villages}</div></div>`
+// 120 of the tribe's first unit and 10 of its fourth, half an hour from the village
+// at (3|4), sent from the given village.
+const reinforcement = (fromX: number, fromY: number) => `
+<table class="troop_details outSupply">
+  <thead><tr>
+    <td class="role"><a href="/map?d=${field(fromX, fromY)}">Sample Village</a></td>
+    <td class="troopHeadline"><a href="/map?d=${field(3, 4)}">Reinforcement for Other Village</a></td>
+  </tr></thead>
+  <tbody class="units"><tr>
+    <th class="coords"><span class="coordinateX">(${fromX}</span>|<span class="coordinateY">${fromY})</span></th>
+    ${[1, 2, 3, 4].map((unit) => `<td class="uniticon"><img class="unit u${unit}" alt=""></td>`).join('')}
+  </tr></tbody>
+  <tbody class="units last"><tr>
+    <th>Troops</th><td class="unit">120</td><td class="unit none">0</td><td class="unit none">0</td><td class="unit">10</td>
+  </tr></tbody>
+  <tbody class="infos"><tr><th>Arrival</th><td>
+    <div class="in">in <span class="timer" counting="down" value="1800">0:30:00</span> hrs.</div>
+    <div class="at"><span>at 12:07:30</span></div>
+  </td></tr></tbody>
+</table>`
+const OWN_VILLAGE = village(1, 'Sample Village', 0, 0)
+
+test('a member pastes their rally point: their villages are read and their troops count on the call', async ({
+  context,
+  page,
+}) => {
+  const user = await createSignedInUser()
+  try {
+    const { worldId, groupId } = await user.joinGroup(context)
+    await user.db.query(
+      `insert into map_villages (gameworld_id, x, y, name, travian_player_id, player_name, population)
+       values ($1, 0, 0, 'Sample Village', 7, 'Sample Player', 50), ($1, 3, 4, 'Other Village', 8, 'Another Player', 80)`,
+      [worldId],
+    )
+    const call = await user.db.query(
+      `insert into def_calls (group_id, target_x, target_y, landing_at, upkeep_needed, status)
+       values ($1, 3, 4, now() + interval '1 hour', 1000, 'open') returning id`,
+      [groupId],
+    )
+    await user.signIn(context)
+    // Testudo itself has nothing to ask of Travian either.
+    const travianRequests: string[] = []
+    context.on('request', (request) => {
+      if (/(^|\.)travian\.com$/.test(new URL(request.url()).hostname)) travianRequests.push(request.url())
+    })
+
+    await page.goto(WEB_URL)
+    await expect(page.getByText('Villages: not read yet')).toBeVisible()
+    await expect(
+      page.getByText('Your village list has not been read yet. Copy a page in the game and paste it under Send a game page.'),
+    ).toBeVisible()
+
+    const rallyPoint = gamePage(OWN_VILLAGE, reinforcement(0, 0))
+    await copyAndPaste(context, page, rallyPoint)
+    await expect(page.getByRole('status')).toHaveText(
+      'Read Sample Player: 1 village and 1 reinforcement on the way.',
+    )
+    await expect(page.getByText('You are all set')).toBeVisible()
+    await expect(page.getByText('Villages: read under a minute ago')).toBeVisible()
+    await expect(page.getByLabel('Paste a game page')).toHaveValue('')
+
+    // 120 units that eat one crop each and 10 that eat two.
+    const row = page.getByRole('link', { name: /Other Village \(3\|4\)/ })
+    await expect(row).toContainText('140 of 1,000 sent')
+    await row.click()
+    await expect(page.getByText('Verified', { exact: true })).toBeVisible()
+
+    // The member pastes the rally point again: the same troops are not counted twice.
+    await page.getByRole('link', { name: 'Dashboard' }).click()
+    await copyAndPaste(context, page, rallyPoint)
+    await expect(page.getByRole('status')).toHaveText(
+      'Read Sample Player: 1 village and 1 reinforcement on the way.',
+    )
+    const stored = await user.db.query(
+      'select upkeep, verified, def_call_id from reinforcements where group_id = $1',
+      [groupId],
+    )
+    expect(stored.rows).toEqual([{ upkeep: 140, verified: true, def_call_id: call.rows[0].id }])
+
+    // Half an hour past 25: the age is worked out against the browser's clock, which
+    // need not agree with the database's to the second.
+    await user.db.query(
+      "update accounts set villages_captured_at = now() - interval '25 hours 30 minutes' where group_id = $1",
+      [groupId],
+    )
+    await page.reload()
+    await expect(page.getByText('0 of 1 in place')).toBeVisible()
+    await expect(page.getByText('Villages: 25 h old')).toBeVisible()
+    await expect(
+      page.getByText('The village list of Sample Player was last read 25 h ago.'),
+    ).toBeVisible()
+    expect(travianRequests).toEqual([])
+  } finally {
+    await user.remove()
+  }
+})
+
+test('what is pasted is refused when it is not a game page, or a page of another gameworld', async ({
+  context,
+  page,
+}) => {
+  const user = await createSignedInUser()
+  try {
+    const { worldId, groupId } = await user.joinGroup(context)
+    await user.db.query(
+      `insert into map_villages (gameworld_id, x, y, name, travian_player_id, player_name, population)
+       values ($1, 0, 0, 'Sample Village', 7, 'Sample Player', 50)`,
+      [worldId],
+    )
+    await user.signIn(context)
+    await page.goto(WEB_URL)
+
+    await copyAndPaste(context, page, '<p>Notes for the alliance meeting</p>')
+    await expect(page.getByRole('status')).toContainText('That is not a page of the game.')
+
+    // A player of the same name, but none of the villages is theirs on this map.
+    await copyAndPaste(context, page, gamePage(village(9, 'Elsewhere', 40, 40)))
+    await expect(page.getByRole('status')).toContainText(
+      'Testudo does not find Sample Player with these villages on the map',
+    )
+    const stored = await user.db.query('select 1 from accounts where group_id = $1', [groupId])
+    expect(stored.rows).toEqual([])
+  } finally {
+    await user.remove()
+  }
+})
+
+test('a pasted page the parsers cannot read is reported to the owner, by its kind and nothing more', async ({
+  context,
+  page,
+}) => {
+  const user = await createSignedInUser()
+  let gameworld: string | undefined
+  try {
+    const { host, worldId } = await user.joinGroup(context)
+    gameworld = host
+    await user.db.query(
+      `insert into map_villages (gameworld_id, x, y, name, travian_player_id, player_name, population)
+       values ($1, 0, 0, 'Sample Village', 7, 'Sample Player', 50)`,
+      [worldId],
+    )
+    await user.signIn(context)
+    await page.goto(WEB_URL)
+    const failures = async () =>
+      (
+        await user.db.query(
+          'select parser, page, error, count from parser_failures where gameworld = $1 order by parser, error',
+          [host],
+        )
+      ).rows
+
+    // What a game update could do to a page: a village without its coordinates.
+    await copyAndPaste(context, page, gamePage(village(1, 'Sample Village', '', '')))
+    await expect(page.getByRole('status')).toHaveText(
+      'Testudo could not read this page. The problem was reported.',
+    )
+    // Troops that do not leave from one of the account's villages were misread.
+    await copyAndPaste(context, page, gamePage(OWN_VILLAGE, reinforcement(9, 9)))
+    await expect(page.getByRole('status')).toHaveText(
+      'Testudo could not read this page. The problem was reported.',
+    )
+    // The troops unreadable, the villages fine: the villages are still taken.
+    await copyAndPaste(
+      context,
+      page,
+      gamePage(OWN_VILLAGE, reinforcement(0, 0).replace('at 12:07:30', 'soon')),
+    )
+    await expect(page.getByRole('status')).toHaveText(
+      'Read Sample Player: 1 village. The troops on the page could not be read, and the problem was reported.',
+    )
+
+    expect(await failures()).toEqual([
+      { parser: 'outgoingReinforcements', page: '/build.buildRallyPoint', error: 'Error', count: 1 },
+      { parser: 'outgoingReinforcements', page: '/build.buildRallyPoint', error: 'malformed capture', count: 1 },
+      { parser: 'ownPlayer', page: '/build.buildRallyPoint', error: 'Error', count: 1 },
+    ])
+  } finally {
+    if (gameworld) await user.db.query('delete from parser_failures where gameworld = $1', [gameworld])
+    await user.remove()
+  }
+})

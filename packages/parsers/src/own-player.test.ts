@@ -7,54 +7,75 @@ const parse = (html: string) => new DOMParser().parseFromString(html, 'text/html
 // The saved pages are not in the repository, so these tests only run where they exist.
 const samples = join(import.meta.dirname, '../samples')
 const sample = (name: string) => parse(readFileSync(join(samples, `${name}.html`), 'utf8'))
-const pageWith = (viewData: string) =>
-  parse(`<script>render({ gqlQuery: "query{ownPlayer{name}}", viewData: ${viewData}, })</script>`)
 
-test.skipIf(!existsSync(samples))('recognises the same account on every saved page', () => {
-  const [first, ...rest] = ['dorf1', 'rally-point-incoming', 'rally-point-outgoing'].map((name) =>
-    parseOwnPlayer(sample(name)),
+// A village in the sidebar's list, with the marks the game puts around numbers.
+const entry = (id: number, name: string, x: string, y: string) => `
+<div class="dropContainer"><div class="listEntry village" data-did="${id}">
+  <a href="#"><div class="iconAndNameWrapper">
+    <span class="incomingTroops" data-id="${id}"></span><span class="name" data-did="${id}">${name}</span>
+  </div></a>
+  <span class="coordinatesGrid">‭<span class="coordinates coordinatesWrapper"><span class="coordinateX">(‭${x}‬</span><span class="coordinatePipe">|</span><span class="coordinateY">‭${y}‬)</span></span>‬</span>
+</div></div>`
+const sidebar = (name: string, entries: string) => `
+<div id="sidebarBoxActiveVillage" class="sidebarBox"><div class="content">
+  <div class="playerName">${name}</div>
+  <div id="villageName" class="boxTitle"><input class="villageInput" value="Loose"></div>
+</div></div>
+<div id="sidebarBoxVillageList" class="sidebarBox"><div class="content"><div class="villageList">
+  <div class="groupsHeader"><span>Village groups</span><span>(2/3)</span></div>${entries}
+</div></div></div>`
+
+test('reads the account and its villages from the sidebar', () => {
+  const page = parse(
+    sidebar(' Tricky &lt;name&gt; ', entry(1, 'Loose', '1', '−‭1') + entry(22, 'Far &amp; away', '−200', '200')),
   )
-  expect(first!.name).not.toBe('')
-  expect(first!.villages.map((village) => village.id)).toContain(first!.activeVillageId)
-  for (const village of first!.villages) expect(village.incomingAttacks).toBeTypeOf('number')
-  for (const other of rest) expect(other).toEqual(first)
-})
-
-test('reads villages inside village list groups, and names with braces and quotes', () => {
-  const viewData = JSON.stringify({
-    ownPlayer: {
-      name: 'Tricky "}{" name',
-      tribeId: 3,
-      isSitter: true,
-      village: { id: 2 },
-      villageList: [
-        { id: 1, name: 'Loose', distance: 0, incomingAttacksAmount: 0, x: 1, y: -1 },
-        {
-          id: 9,
-          name: 'Group',
-          color: 'red',
-          villages: [{ id: 2, name: 'Grouped', incomingAttacksAmount: 3, x: 5, y: 6 }],
-        },
-      ],
-    },
-  })
-  expect(parseOwnPlayer(pageWith(viewData))).toEqual({
-    name: 'Tricky "}{" name',
-    tribeId: 3,
-    isSitter: true,
-    activeVillageId: 2,
+  expect(parseOwnPlayer(page)).toEqual({
+    name: 'Tricky <name>',
     villages: [
-      { id: 1, name: 'Loose', x: 1, y: -1, incomingAttacks: 0 },
-      { id: 2, name: 'Grouped', x: 5, y: 6, incomingAttacks: 3 },
+      { id: 1, name: 'Loose', x: 1, y: -1 },
+      { id: 22, name: 'Far & away', x: -200, y: 200 },
     ],
   })
 })
 
-test('finds no account on a page without the data', () => {
-  expect(parseOwnPlayer(parse('<p>Log in</p><script>var a = 1</script>'))).toBeNull()
-  expect(parseOwnPlayer(pageWith('{"bootstrapData":{}}'))).toBeNull()
+test('takes the account from the sidebar and not from another player named on the page', () => {
+  const page = parse(`<div class="playerName">Somebody else</div>${sidebar('Aldric', entry(1, 'Hold', '0', '0'))}`)
+  expect(parseOwnPlayer(page)!.name).toBe('Aldric')
 })
 
-test('fails loudly when the data is cut off', () => {
-  expect(() => parseOwnPlayer(parse('<script>x({ viewData: {"ownPlayer":{"name":"A" })</script>'))).toThrow()
+test('finds no account on what is not a game page', () => {
+  expect(parseOwnPlayer(parse('<p>Log in</p>'))).toBeNull()
+  expect(parseOwnPlayer(parse('Some text somebody had on their clipboard'))).toBeNull()
+})
+
+test('fails loudly on a sidebar it does not understand', () => {
+  for (const changed of [
+    sidebar('', entry(1, 'Hold', '0', '0')),
+    sidebar('Aldric', ''),
+    sidebar('Aldric', entry(1, 'Hold', '', '0')),
+    sidebar('Aldric', entry(1, 'Hold', '0', '0').replace(' data-did="1">', '>')),
+    sidebar('Aldric', entry(1, 'Hold', '0', '0').replace('class="name"', 'class="title"')),
+  ]) {
+    expect(() => parseOwnPlayer(parse(changed))).toThrow()
+  }
+})
+
+test.skipIf(!existsSync(samples))('recognises the same account on every saved page, copied or saved', () => {
+  const [first, ...rest] = [
+    'dorf1',
+    'rally-point-incoming',
+    'rally-point-outgoing',
+    'rally-point-incoming-reinforcement',
+    'rally-point-outgoing-reinforcement',
+    // What a browser puts on the clipboard when the whole page is copied.
+    'clipboard-rally-point-outgoing-reinforcement',
+  ].map((name) => parseOwnPlayer(sample(name))!)
+  expect(first!.name).not.toBe('')
+  for (const other of rest) {
+    expect(other.name).toBe(first!.name)
+    // Between the first saved pages and the last the account founded a village
+    // and renamed one, so only the villages' ids hold throughout.
+    const ids = other.villages.map((village) => village.id)
+    for (const village of first!.villages) expect(ids).toContain(village.id)
+  }
 })

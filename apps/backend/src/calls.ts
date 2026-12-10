@@ -20,7 +20,7 @@ import { roleOf, syncMembershipsIfStale } from './memberships.ts'
 
 type SessionUser = NonNullable<Awaited<ReturnType<typeof sessionUser>>>
 
-const MAX_COORDINATE = 400
+export const MAX_COORDINATE = 400
 const MAX_LANDS_IN_SECONDS = 30 * 24 * 60 * 60
 const MAX_UPKEEP = 10_000_000
 const MAX_NOTE = 500
@@ -183,7 +183,7 @@ export async function publishCall(callId: number, isNew = false) {
   }
 }
 
-const roleIn = async (groupId: number, userId: number) =>
+export const roleIn = async (groupId: number, userId: number) =>
   (
     await db
       .select({ role: roleOf })
@@ -328,16 +328,16 @@ export async function closeLandedCalls() {
   return landed
 }
 
-const whole = (value: unknown) => {
+export const whole = (value: unknown) => {
   const number = typeof value === 'string' && value !== '' ? Number(value) : value
   return Number.isInteger(number) ? (number as number) : null
 }
-const between = (value: number | null, low: number, high: number): value is number =>
+export const between = (value: number | null, low: number, high: number): value is number =>
   value !== null && value >= low && value <= high
 export const isUpkeep = (value: number | null): value is number =>
   between(value, 1, MAX_UPKEEP)
 
-const NOT_IN_GROUP = 'You are not in that group.'
+export const NOT_IN_GROUP = 'You are not in that group.'
 const BAD_UPKEEP = 'Give the amount as crop upkeep, a whole number above zero.'
 
 const refuse = (c: Context, refusal: Refusal) =>

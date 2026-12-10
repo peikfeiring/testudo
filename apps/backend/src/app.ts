@@ -6,6 +6,7 @@ import { calls } from './calls.ts'
 import { env } from './env.ts'
 import { groupRoutes } from './groups.ts'
 import { ingest } from './ingest.ts'
+import { scouting } from './scouting.ts'
 
 export const app = new Hono()
   .get('/api/health', (c) => c.json({ ok: true }))
@@ -13,6 +14,7 @@ export const app = new Hono()
   .route('/api/admin', admin)
   .route('/api/ingest', ingest)
   .route('/api/calls', calls)
+  .route('/api/scouting', scouting)
   .route('/api', groupRoutes)
   .get('/api/me', async (c) => {
     const user = await sessionUser(c)

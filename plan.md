@@ -227,6 +227,34 @@ Web UI:
 - Offense planning.
 - Translations, self-service signup for other alliances and payments.
 
+## Scouting requests
+
+Asked for by the owner on 2026-12-10, beside the phases: a member asks the group to scout a village, another says they will, and the scout's report reaches whoever asked.
+
+Status on 2026-12-10: the request is built, the report is not. A request only closes when it is cancelled, until the report part is in.
+
+Owner tasks:
+
+- [ ] Save a scout report as the browser copies it. The parser for reports cannot be written without it.
+
+Built:
+
+- A member asks for a village to be scouted, by its coordinates and with an optional note. The request is listed on the group's dashboard. It is not posted in Discord.
+- A village has one open request at a time.
+- A member says "I'll scout it" on a request, and the group sees who. One member at a time, and they can step back.
+- Whoever asked, def leaders and admins can cancel a request.
+
+To build once the sample is there:
+
+- Parse a pasted scout report.
+- When a report on a village with an open request is pasted, post the report in Discord with a ping to whoever asked, and close the request.
+- A scouting channel of its own, picked by an admin in the group's settings. Until one is picked, reports go to the def channel.
+
+Out of scope:
+
+- A map to pick the village from. Coordinates name a target, and a map waits until the alliance view and offense planning also need one.
+- Picking who has scouts, which needs the troop counts of phase 2.
+
 ## Phase 2: Smarter defense
 
 Phase 2 makes the tool do the thinking a def leader does by hand: who has troops, who can arrive in time, and whether the village can feed them.

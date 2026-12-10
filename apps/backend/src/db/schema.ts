@@ -302,6 +302,33 @@ export const reinforcements = pgTable(
   ],
 )
 
+export const scoutRequestStatus = pgEnum('scout_request_status', ['open', 'cancelled'])
+
+// A member's wish to have a village scouted, most often an enemy's.
+export const scoutRequests = pgTable(
+  'scout_requests',
+  {
+    id: id(),
+    groupId: groupId(),
+    targetX: smallint().notNull(),
+    targetY: smallint().notNull(),
+    note: text(),
+    status: scoutRequestStatus().notNull().default('open'),
+    requestedByUserId: ref()
+      .notNull()
+      .references(() => users.id),
+    // Who said they will scout it. One member at a time, so that two do not send
+    // scouts for the same answer.
+    scoutUserId: ref().references(() => users.id),
+    createdAt: instant().notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('scout_requests_one_open_per_target')
+      .on(t.groupId, t.targetX, t.targetY)
+      .where(sql`${t.status} = 'open'`),
+  ],
+)
+
 // One row per distinct way a parser failed, with a count. A game update that breaks
 // a parser breaks it on every page every member sends, and that must stay a
 // handful of rows.

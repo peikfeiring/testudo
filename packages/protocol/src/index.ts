@@ -66,6 +66,20 @@ export type DefCall = {
   pledges: { userId: number; user: string; response: 'sending' | 'cant_help' }[]
 }
 
+// A request to have a village scouted, as the dashboard lists it while it is open.
+export type ScoutRequest = {
+  id: number
+  groupId: number
+  x: number
+  y: number
+  // From the map import, so null for a village founded since the last one.
+  village: { name: string; player: string } | null
+  note: string | null
+  requestedBy: { userId: number; name: string }
+  // Who said they will scout it. Null while nobody has.
+  scout: { userId: number; name: string } | null
+}
+
 export type Role = 'member' | 'def_leader' | 'admin'
 
 // What a group's admins see on its settings page.

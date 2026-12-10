@@ -6,6 +6,7 @@ import { ROLE_LABEL, type Conflict, type Group } from './Groups.tsx'
 import { sendPastedPage, type Pasted } from './paste.ts'
 import { readiness, span } from './readiness.ts'
 import { Link } from './route.tsx'
+import { ScoutRequests } from './Scouting.tsx'
 
 const REFRESH_MS = 10_000
 
@@ -78,7 +79,15 @@ function SendPage({ group, onSent }: { group: Group; onSent: () => void }) {
   )
 }
 
-export function Dashboard({ group, conflicts }: { group: Group; conflicts: Conflict[] }) {
+export function Dashboard({
+  group,
+  conflicts,
+  userId,
+}: {
+  group: Group
+  conflicts: Conflict[]
+  userId: number
+}) {
   const [calls, setCalls] = useState<DefCall[] | null>(null)
   const [status, setStatus] = useState<GroupStatus | null>(null)
   const reload = useRef(() => {})
@@ -217,6 +226,8 @@ export function Dashboard({ group, conflicts }: { group: Group; conflicts: Confl
           )}
         </div>
       </section>
+
+      <ScoutRequests group={group} userId={userId} />
 
       <SendPage group={group} onSent={() => reload.current()} />
 

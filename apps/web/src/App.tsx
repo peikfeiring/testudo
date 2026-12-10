@@ -6,6 +6,7 @@ import { Groups, type Conflict, type Group } from './Groups.tsx'
 import { GroupSettings } from './GroupSettings.tsx'
 import { NewCall } from './NewCall.tsx'
 import { go, Link, usePath } from './route.tsx'
+import { NewScoutRequest } from './Scouting.tsx'
 import { Settings } from './Settings.tsx'
 
 type User = { id: number; discordUsername: string; canCreateGroups: boolean; isOwner: boolean }
@@ -60,7 +61,7 @@ export function App() {
   const locked = shields.filter((shield) => shield.locked).length
 
   const callId = /^\/calls\/(\d+)$/.exec(path)?.[1]
-  const groupPath = /^\/groups\/(\d+)(\/call|\/settings)?$/.exec(path)
+  const groupPath = /^\/groups\/(\d+)(\/call|\/scout|\/settings)?$/.exec(path)
   const withId = (id: string | null | undefined) =>
     groups?.find((candidate) => String(candidate.id) === id)
   // The dashboard at / shows the group chosen last time, or the first one.
@@ -143,10 +144,12 @@ export function App() {
           </>
         ) : user && group && groupPath?.[2] === '/settings' ? (
           <GroupSettings group={group} userId={user.id} />
+        ) : group && groupPath?.[2] === '/scout' ? (
+          <NewScoutRequest group={group} />
         ) : group && groupPath?.[2] ? (
           <NewCall group={group} />
-        ) : group ? (
-          <Dashboard group={group} conflicts={conflicts} />
+        ) : user && group ? (
+          <Dashboard group={group} conflicts={conflicts} userId={user.id} />
         ) : (
           <>
             <Formation shields={shields}>

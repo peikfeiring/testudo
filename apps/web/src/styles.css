@@ -423,6 +423,17 @@ body {
   white-space: nowrap;
 }
 
+/* Names of players and members can be long, so this wraps where a row's other
+   details do not. */
+.row-centered .scout-about {
+  min-width: min(100%, 14rem);
+  white-space: normal;
+}
+
+.scout-note {
+  flex-basis: 100%;
+}
+
 .row-meta {
   flex: 1;
   color: var(--muted);

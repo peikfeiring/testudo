@@ -150,3 +150,65 @@ test('a member sees the villages under attack and calls for defense for one of t
     await user.remove()
   }
 })
+
+test('a leader sees who left the alliance and marks one as handled, and a member is not shown it', async ({
+  context,
+  page,
+}) => {
+  const user = await createSignedInUser()
+  try {
+    const { groupId } = await user.joinGroup(context, 'admin')
+    const account = await user.db.query(
+      "insert into accounts (group_id, travian_player_id, name) values ($1, 8, 'Another Player') returning id",
+      [groupId],
+    )
+    await user.db.query(
+      'insert into account_users (group_id, account_id, user_id) values ($1, $2, $3)',
+      [groupId, account.rows[0].id, user.id],
+    )
+    await user.db.query(
+      `insert into alliance_departures
+         (group_id, travian_player_id, player_name, joined_alliance_tag, gone_from_map, seen_at)
+       values ($1, 8, 'Another Player', 'GATE', false, now() - interval '200 minutes'),
+              ($1, 9, 'Deleted Player', null, true, now() - interval '200 minutes'),
+              ($1, 10, 'Lone Player', null, false, now() - interval '200 minutes')`,
+      [groupId],
+    )
+    await user.signIn(context)
+
+    await page.goto(WEB_URL)
+    const left = page
+      .locator('section')
+      .filter({ has: page.getByRole('heading', { name: 'Left the alliance' }) })
+      .getByRole('listitem')
+    await expect(left).toHaveCount(3)
+    await expect(left.nth(0)).toContainText('Another Player')
+    await expect(left.nth(0)).toContainText(`Now in GATE, seen 3 h ago. In Testudo as ${user.username}`)
+    await expect(left.nth(1)).toContainText('Deleted Player')
+    await expect(left.nth(1)).toContainText('Gone from the map, seen 3 h ago')
+    await expect(left.nth(2)).toContainText('Now in no alliance')
+
+    await left.nth(0).getByRole('button', { name: 'Handled' }).click()
+    await expect(left).toHaveCount(2)
+    await expect(left.nth(0)).toContainText('Deleted Player')
+    await page.reload()
+    await expect(left).toHaveCount(2)
+
+    // The same group, as a plain member of it sees it.
+    await user.db.query("update memberships set role = 'member' where user_id = $1", [user.id])
+    await context.unroute('**/api/groups')
+    await context.route('**/api/groups', (route) =>
+      route.fulfill({
+        json: {
+          groups: [{ id: groupId, name: 'Sample Group', gameworld: 'a gameworld', role: 'member' }],
+          conflicts: [],
+        },
+      }),
+    )
+    await page.reload()
+    await expect(page.getByRole('heading', { name: 'Active def calls' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Left the alliance' })).toBeHidden()
+  } finally {
+    await user.remove()
+  }
+})

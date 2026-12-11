@@ -86,6 +86,7 @@ afterAll(async () => {
 
 test('a group with nothing synced reports its members and no alliance', async () => {
   expect(await read()).toEqual({
+    departures: [],
     coverage: { members: 3, accounts: [], alliance: null },
     underAttack: [],
     mine: [],

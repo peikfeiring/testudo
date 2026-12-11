@@ -124,6 +124,11 @@ export function Dashboard({
     return () => clearInterval(timer)
   }, [group.id])
 
+  async function handled(departureId: number) {
+    await fetch(`/api/groups/${group.id}/departures/${departureId}/handled`, { method: 'POST' })
+    reload.current()
+  }
+
   const checks = status ? readiness(status.mine, Date.now()) : []
   const inPlace = checks.filter((check) => check.locked).length
   const coverage = status?.coverage
@@ -205,6 +210,41 @@ export function Dashboard({
                       Open call
                     </Link>
                   )}
+                </li>
+              ))}
+            </ul>
+          </div>
+        </section>
+      )}
+
+      {status?.departures && status.departures.length > 0 && (
+        <section className="section">
+          <h2 className="section-title">Left the alliance</h2>
+          <p className="section-hint">
+            As the game's map showed it overnight. Leaving the alliance in the game takes nobody
+            out of its Discord server, and so not out of this group. Only def leaders and admins
+            see this, and what one marks as handled is gone for all of them.
+          </p>
+          <div className="card">
+            <ul className="rows">
+              {status.departures.map((departure) => (
+                <li key={departure.id} className="row row-centered">
+                  <span className="row-name">{departure.player}</span>
+                  <span className="row-meta departure-about">
+                    {departure.gone
+                      ? 'Gone from the map'
+                      : departure.joined
+                        ? `Now in ${departure.joined}`
+                        : 'Now in no alliance'}
+                    , seen {span(Date.now() - Date.parse(departure.seenAt))} ago
+                    {departure.users.length > 0 && `. In Testudo as ${departure.users.join(', ')}`}
+                  </span>
+                  <button
+                    className="button-quiet button-small"
+                    onClick={() => void handled(departure.id)}
+                  >
+                    Handled
+                  </button>
                 </li>
               ))}
             </ul>

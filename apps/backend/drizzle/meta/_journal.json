@@ -148,6 +148,13 @@
       "when": 1796973959003,
       "tag": "0020_scout_reports",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1796977743266,
+      "tag": "0021_alliance_departures",
+      "breakpoints": true
     }
   ]
 }

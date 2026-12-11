@@ -1,12 +1,13 @@
 import { gameworldFromUrl } from '@testudo/parsers'
 import type { GroupSettings, GroupStatus } from '@testudo/protocol'
-import { and, count, countDistinct, desc, eq, gt, inArray, max, sum } from 'drizzle-orm'
+import { and, count, countDistinct, desc, eq, gt, inArray, isNull, max, sum } from 'drizzle-orm'
 import { Hono } from 'hono'
 import { sessionUser } from './auth.ts'
 import { db } from './db/client.ts'
 import {
   accounts,
   accountUsers,
+  allianceDepartures,
   defCalls,
   gameworlds,
   groups,
@@ -29,6 +30,7 @@ const NOT_IN_GROUP = 'You are not in that group.'
 // attack has long landed.
 const ATTACKS_FRESH_MS = 24 * 60 * 60 * 1000
 const NOT_ADMIN = 'Only an admin of the group can change its settings.'
+const NOT_LEADER = 'Only def leaders and admins of the group can do that.'
 const NOT_A_MEMBER = 'That person is not in this group.'
 // No two villages on a Travian map are further apart than this.
 const MAX_PING_DISTANCE = 600
@@ -184,7 +186,44 @@ export const groupRoutes = new Hono<{ Variables: { user: SessionUser } }>()
           .where(and(onGameworld, eq(mapVillages.travianAllianceId, group.allianceId)))
       : []
 
+    const left = await db
+      .select({
+        id: allianceDepartures.id,
+        player: allianceDepartures.playerName,
+        travianPlayerId: allianceDepartures.travianPlayerId,
+        joined: allianceDepartures.joinedAllianceTag,
+        gone: allianceDepartures.goneFromMap,
+        seenAt: allianceDepartures.seenAt,
+      })
+      .from(allianceDepartures)
+      .where(and(eq(allianceDepartures.groupId, group.id), isNull(allianceDepartures.handledAt)))
+      .orderBy(allianceDepartures.playerName, allianceDepartures.id)
+    const playing = left.length
+      ? await db
+          .select({ travianPlayerId: accounts.travianPlayerId, user: users.discordUsername })
+          .from(accounts)
+          .innerJoin(accountUsers, eq(accountUsers.accountId, accounts.id))
+          .innerJoin(users, eq(users.id, accountUsers.userId))
+          .where(
+            and(
+              eq(accounts.groupId, group.id),
+              inArray(
+                accounts.travianPlayerId,
+                left.map((departure) => departure.travianPlayerId),
+              ),
+            ),
+          )
+          .orderBy(users.discordUsername)
+      : []
+
     return c.json<GroupStatus>({
+      departures: left.map(({ travianPlayerId, seenAt, ...departure }) => ({
+        ...departure,
+        seenAt: seenAt.toISOString(),
+        users: playing
+          .filter((account) => account.travianPlayerId === travianPlayerId)
+          .map((account) => account.user),
+      })),
       coverage: {
         members: members!.total,
         accounts: synced.map((account) => ({
@@ -206,6 +245,26 @@ export const groupRoutes = new Hono<{ Variables: { user: SessionUser } }>()
       underAttack,
       mine,
     })
+  })
+  .post('/groups/:groupId/departures/:departureId/handled', async (c) => {
+    const user = c.get('user')
+    const group = await groupOf(user.id, Number(c.req.param('groupId')))
+    if (!group) return c.json({ error: NOT_IN_GROUP }, 403)
+    if (group.role === 'member') return c.json({ error: NOT_LEADER }, 403)
+    const departureId = Number(c.req.param('departureId'))
+    const [departure] = Number.isInteger(departureId)
+      ? await db
+          .select({ id: allianceDepartures.id })
+          .from(allianceDepartures)
+          .where(and(eq(allianceDepartures.id, departureId), eq(allianceDepartures.groupId, group.id)))
+      : []
+    if (!departure) return c.json({ error: 'There is no such notice in this group.' }, 404)
+    // Whoever handled it first stays on record when two leaders press at once.
+    await db
+      .update(allianceDepartures)
+      .set({ handledByUserId: user.id, handledAt: new Date() })
+      .where(and(eq(allianceDepartures.id, departure.id), isNull(allianceDepartures.handledAt)))
+    return c.body(null, 204)
   })
   .put('/groups/:groupId/alliance', async (c) => {
     const group = await groupOf(c.get('user').id, Number(c.req.param('groupId')))

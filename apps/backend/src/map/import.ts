@@ -1,10 +1,84 @@
-import { eq, isNull, lt, or } from 'drizzle-orm'
+import { and, eq, isNull, lt, or, sql } from 'drizzle-orm'
 import { db } from '../db/client.ts'
-import { gameworlds, mapVillages } from '../db/schema.ts'
-import { parseMapSql } from './parse.ts'
+import { allianceDepartures, gameworlds, groups, mapVillages } from '../db/schema.ts'
+import { parseMapSql, type MapVillage } from './parse.ts'
 
 const DAY_MS = 24 * 60 * 60 * 1000
 const INSERT_BATCH = 1000
+
+type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0]
+
+// The players of each alliance that a group on the gameworld is linked to, as the
+// stored map has them.
+const alliancePlayers = (tx: Transaction, gameworldId: number) =>
+  tx
+    .selectDistinct({
+      groupId: groups.id,
+      allianceId: mapVillages.travianAllianceId,
+      travianPlayerId: mapVillages.travianPlayerId,
+      playerName: mapVillages.playerName,
+    })
+    .from(groups)
+    .innerJoin(
+      mapVillages,
+      and(
+        eq(mapVillages.gameworldId, groups.gameworldId),
+        eq(mapVillages.travianAllianceId, groups.travianAllianceId),
+      ),
+    )
+    .where(eq(groups.gameworldId, gameworldId))
+
+// Notes for each group who was in its alliance on the last map and is not on this
+// one. Leaving is seen once, on the night it happens, so a notice that a leader
+// has handled does not come back. A notice nobody has handled yet follows the
+// player: it says where they are now, and goes when they are back in the alliance.
+async function noteDepartures(
+  tx: Transaction,
+  gameworldId: number,
+  before: Awaited<ReturnType<typeof alliancePlayers>>,
+  villages: MapVillage[],
+) {
+  const unhandled = await tx
+    .select({
+      groupId: groups.id,
+      allianceId: groups.travianAllianceId,
+      travianPlayerId: allianceDepartures.travianPlayerId,
+      playerName: allianceDepartures.playerName,
+    })
+    .from(allianceDepartures)
+    .innerJoin(groups, eq(groups.id, allianceDepartures.groupId))
+    .where(and(eq(groups.gameworldId, gameworldId), isNull(allianceDepartures.handledAt)))
+
+  // All of a player's villages are in the player's alliance, so any one tells it.
+  const villageOf = new Map(villages.map((village) => [village.travianPlayerId, village]))
+  const alliances = new Set(villages.map((village) => village.travianAllianceId))
+  for (const { groupId, allianceId, travianPlayerId, playerName } of [...before, ...unhandled]) {
+    // An alliance that is gone from the map did not lose its players one by one.
+    if (allianceId === null || !alliances.has(allianceId)) continue
+    const now = villageOf.get(travianPlayerId)
+    if (now?.travianAllianceId === allianceId) {
+      await tx
+        .delete(allianceDepartures)
+        .where(
+          and(
+            eq(allianceDepartures.groupId, groupId),
+            eq(allianceDepartures.travianPlayerId, travianPlayerId),
+            isNull(allianceDepartures.handledAt),
+          ),
+        )
+      continue
+    }
+    const where = { joinedAllianceTag: now?.allianceTag ?? null, goneFromMap: !now }
+    await tx
+      .insert(allianceDepartures)
+      .values({ groupId, travianPlayerId, playerName, ...where })
+      .onConflictDoUpdate({
+        target: [allianceDepartures.groupId, allianceDepartures.travianPlayerId],
+        targetWhere: sql`handled_at is null`,
+        set: where,
+      })
+  }
+}
 
 export async function importMap(gameworld: { id: number; host: string }) {
   const res = await fetch(`https://${gameworld.host}/map.sql`)
@@ -13,6 +87,7 @@ export async function importMap(gameworld: { id: number; host: string }) {
   if (villages.length === 0) throw new Error(`map export of ${gameworld.host} is empty`)
 
   await db.transaction(async (tx) => {
+    const before = await alliancePlayers(tx, gameworld.id)
     await tx.delete(mapVillages).where(eq(mapVillages.gameworldId, gameworld.id))
     for (let from = 0; from < villages.length; from += INSERT_BATCH) {
       const batch = villages.slice(from, from + INSERT_BATCH)
@@ -20,6 +95,7 @@ export async function importMap(gameworld: { id: number; host: string }) {
         .insert(mapVillages)
         .values(batch.map((village) => ({ gameworldId: gameworld.id, ...village })))
     }
+    await noteDepartures(tx, gameworld.id, before, villages)
     await tx
       .update(gameworlds)
       .set({ mapImportedAt: new Date() })

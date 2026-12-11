@@ -148,6 +148,20 @@ export type GroupStatus = {
     readAt: string
     callId: number | null
   }[]
+  // Players the nightly map showed leaving the group's alliance, until a leader
+  // marks each as handled. Only the group's def leaders and admins get it.
+  departures?: {
+    id: number
+    player: string
+    // The tag of the alliance the map shows them in now. Null: none.
+    joined: string | null
+    // No longer on the map at all, so the account was deleted.
+    gone: boolean
+    seenAt: string
+    // Whoever plays the account in Testudo, by Discord name. Leaving the alliance
+    // in the game takes nobody out of its Discord server or its group here.
+    users: string[]
+  }[]
   // The accounts the asking user plays in this group, with when each kind of thing
   // was last read from a pasted page for it. Null: never.
   mine: { account: string; captures: Record<CaptureKind, string | null> }[]

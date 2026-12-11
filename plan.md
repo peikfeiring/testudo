@@ -261,6 +261,19 @@ Out of scope:
 - A map to pick the village from. Coordinates name a target, and a map waits until the alliance view and offense planning also need one.
 - Picking who has scouts, which needs the troop counts of phase 2.
 
+## Players who leave the alliance
+
+Asked for by the owner on 2026-12-11, beside the phases: the leaders are told when a player leaves the alliance, and one of them marks it as handled for all.
+
+Status on 2026-12-11: built.
+
+- The nightly map import compares the players of the group's linked alliance with the night before. Whoever was in it and is not any more is noted: in another alliance, in none, or gone from the map.
+- Def leaders and admins see the notices on the dashboard, with who in Testudo plays the account, because leaving the alliance in the game takes nobody out of its Discord server or its group here.
+- A leader marks a notice as handled, and it is gone for every leader. Who handled it and when is kept.
+- A notice nobody has handled follows the player: it says where they are now, and goes away when they are back in the alliance.
+- The map is a day old at most, so a notice comes the night after the player left. An alliance that is gone from the map altogether gives no notices.
+- Nothing is posted in Discord about it.
+
 ## Phase 2: Smarter defense
 
 Phase 2 makes the tool do the thinking a def leader does by hand: who has troops, who can arrive in time, and whether the village can feed them.

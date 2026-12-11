@@ -332,6 +332,31 @@ export const scoutRequests = pgTable(
   ],
 )
 
+// A player who was in the group's alliance on one nightly map and not on the next.
+// The leaders see it until one of them marks it as handled, which is kept with
+// who did it, so that a notice cannot be made to vanish unseen.
+export const allianceDepartures = pgTable(
+  'alliance_departures',
+  {
+    id: id(),
+    groupId: groupId(),
+    travianPlayerId: integer().notNull(),
+    playerName: text().notNull(),
+    // Where the map shows the player now: the tag of the alliance they joined, or
+    // null for none. Gone from the map means the account was deleted.
+    joinedAllianceTag: text(),
+    goneFromMap: boolean().notNull(),
+    seenAt: instant().notNull().defaultNow(),
+    handledByUserId: ref().references(() => users.id),
+    handledAt: instant(),
+  },
+  (t) => [
+    uniqueIndex('alliance_departures_one_unhandled_per_player')
+      .on(t.groupId, t.travianPlayerId)
+      .where(sql`${t.handledAt} is null`),
+  ],
+)
+
 // One row per distinct way a parser failed, with a count. A game update that breaks
 // a parser breaks it on every page every member sends, and that must stay a
 // handful of rows.

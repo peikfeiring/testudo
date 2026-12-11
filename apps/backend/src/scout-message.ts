@@ -6,6 +6,7 @@ import { BOTTLE } from './call-message.ts'
 const amount = (count: number) => count.toLocaleString('en')
 
 // The Discord message that answers a scouting request with what the scouts found.
+// The time is a Discord timestamp, which every reader sees in their own time zone.
 export function scoutReportMessage(
   request: ScoutRequest,
   report: ScoutReport,
@@ -18,8 +19,10 @@ export function scoutReportMessage(
         `${amount(count)} ${escapeMarkdown(unit)}${lost > 0 ? ` (${amount(lost)} lost)` : ''}`,
     )
     .join(', ')
+  const at = Math.floor(Date.parse(report.at) / 1000)
   const lines = [
     request.village && `Village of ${escapeMarkdown(request.village.player)}`,
+    `Scouted <t:${at}:R>, at <t:${at}:T> on <t:${at}:D>`,
     `**Troops:** ${troops || 'none'}`,
     `**Resources:** ${amount(resources.lumber)} lumber, ${amount(resources.clay)} clay, ` +
       `${amount(resources.iron)} iron, ${amount(resources.crop)} crop`,
@@ -33,8 +36,7 @@ export function scoutReportMessage(
         title: `Scouted: ${escapeMarkdown(`${request.village?.name ?? 'Unknown village'} (${request.x}|${request.y})`)}`,
         description: lines.filter(Boolean).join('\n'),
         color: BOTTLE,
-        // The report's time is in the scout's own time zone, which is not known here.
-        footer: { text: `Scouted by ${scoutedBy}. Their report is dated ${report.at}` },
+        footer: { text: `Scouted by ${scoutedBy}` },
       },
     ],
   }

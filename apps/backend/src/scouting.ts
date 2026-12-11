@@ -1,6 +1,6 @@
 import type { ScoutReport } from '@testudo/parsers'
 import type { ScoutReportOutcome, ScoutRequest } from '@testudo/protocol'
-import { and, eq, isNull, or, sql, type SQL } from 'drizzle-orm'
+import { and, eq, isNull, lt, or, sql, type SQL } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/pg-core'
 import { Hono } from 'hono'
 import { sessionUser } from './auth.ts'
@@ -60,21 +60,24 @@ async function loadRequests(where: SQL | undefined): Promise<ScoutRequest[]> {
 
 // Answers the group's open request for the scouted village: the report is posted in
 // Discord with a mention of whoever asked, and the request is closed. The report is
-// kept nowhere else, so the request stays open when it could not be posted.
+// kept nowhere else, so the request stays open when it could not be posted. Only a
+// report from after the request answers it: an older one says what the village held
+// before anybody asked.
 export async function answerScoutRequest(
   groupId: number,
   scoutedBy: string,
   report: ScoutReport,
 ): Promise<ScoutReportOutcome> {
-  const [request] = await loadRequests(
-    and(
-      eq(scoutRequests.groupId, groupId),
-      eq(scoutRequests.targetX, report.target.x),
-      eq(scoutRequests.targetY, report.target.y),
-      isOpen,
-    ),
+  const onVillage = and(
+    eq(scoutRequests.groupId, groupId),
+    eq(scoutRequests.targetX, report.target.x),
+    eq(scoutRequests.targetY, report.target.y),
+    isOpen,
   )
-  if (!request) return 'not_asked'
+  const [request] = await loadRequests(
+    and(onVillage, lt(scoutRequests.createdAt, new Date(report.at))),
+  )
+  if (!request) return (await loadRequests(onVillage)).length ? 'too_old' : 'not_asked'
   const [to] = await db
     .select({
       channelId: sql<string>`coalesce(${groups.scoutChannelId}, ${groups.defChannelId})`,

@@ -20,6 +20,8 @@ const SCOUT_REPORT = {
   posted: ' The scout report was posted in Discord for whoever asked for it.',
   not_asked:
     ' Nobody has asked for that village to be scouted, so the scout report was not sent on.',
+  too_old:
+    ' The scout report is from before the scouting was asked for, so it was not sent on. Scout the village again.',
   not_posted: ' The scout report could not be posted in Discord. Paste it again in a while.',
 }
 

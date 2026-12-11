@@ -18,9 +18,10 @@ export type Capture = {
 export type Parser = 'ownPlayer' | 'outgoingReinforcements' | 'scoutReport'
 
 // What became of a pasted scout report: posted in Discord for whoever asked for the
-// village to be scouted, not posted because nobody asked, or not posted because
-// Discord could not be reached, in which case the request stays open.
-export type ScoutReportOutcome = 'posted' | 'not_asked' | 'not_posted'
+// village to be scouted, not posted because nobody asked or because the report is
+// from before they asked, or not posted because Discord could not be reached, in
+// which case the request stays open.
+export type ScoutReportOutcome = 'posted' | 'not_asked' | 'too_old' | 'not_posted'
 
 export type IngestResult =
   | { synced: true; group: string; account: string; scoutReport?: ScoutReportOutcome }

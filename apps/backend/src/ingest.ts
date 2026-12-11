@@ -74,9 +74,9 @@ function areReinforcements(sent: unknown, own: Capture['ownPlayer']) {
   return true
 }
 
-// The report's date is shown as the page wrote it, so it is held to what a date is
-// written with.
-const REPORT_DATE = /^[\p{L}\d .,:/-]{1,40}$/u
+const ISO_INSTANT = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/
+// A report cannot be from the future. A little is allowed for clocks that disagree.
+const CLOCK_SLACK_MS = 5 * 60 * 1000
 
 function isScoutReport(report: Partial<NonNullable<Capture['scoutReport']>> | null) {
   const { target, scouts, troops, resources } = report ?? {}
@@ -84,7 +84,8 @@ function isScoutReport(report: Partial<NonNullable<Capture['scoutReport']>> | nu
     !isAmong(target?.x, -MAX_COORDINATE, MAX_COORDINATE) ||
     !isAmong(target.y, -MAX_COORDINATE, MAX_COORDINATE) ||
     typeof report!.at !== 'string' ||
-    !REPORT_DATE.test(report!.at) ||
+    !ISO_INSTANT.test(report!.at) ||
+    !(Date.parse(report!.at) <= Date.now() + CLOCK_SLACK_MS) ||
     !isAmong(scouts?.sent, 1, MAX_UNITS) ||
     !isAmong(scouts.lost, 0, scouts.sent) ||
     !isAmong(report!.cranny, 0, MAX_RESOURCES)

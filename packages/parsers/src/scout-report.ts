@@ -3,8 +3,7 @@ import { fieldOf, whole, type Coordinates } from './page.ts'
 // What scouts found in a village, as their report says it.
 export type ScoutReport = {
   target: Coordinates
-  // When, as the report writes it: in the player's own date format and time zone,
-  // so it is a text to show and not a time to reckon with.
+  // When the scouts were there, as an ISO instant.
   at: string
   scouts: { sent: number; lost: number }
   // The troops in the village, each kind under the name the page gives it, which is
@@ -38,6 +37,29 @@ function troopsOf(table: Element) {
   })
 }
 
+// The report dates itself in the time zone the game holds for the player, which it
+// takes from their browser. The page is read in that same browser, so its time zone
+// is the one to read the date in. Only the one way of writing a date that a saved
+// page shows is read, day.month.year: a date read wrongly would be worse than none.
+function instant(written: string | null | undefined) {
+  const parts = /^(\d\d)\.(\d\d)\.(\d\d), (\d\d):(\d\d):(\d\d)$/.exec(written?.trim() ?? '')
+  if (!parts) throw new Error('the date of the report is not written as expected')
+  const [day, month, year, hour, minute, second] = parts.slice(1).map(Number) as [
+    number,
+    number,
+    number,
+    number,
+    number,
+    number,
+  ]
+  const at = new Date(2000 + year, month - 1, day, hour, minute, second)
+  // A date that does not exist, like the 31st of a short month, rolls over to another.
+  if (at.getMonth() !== month - 1 || at.getDate() !== day || at.getHours() !== hour) {
+    throw new Error('the date of the report does not exist')
+  }
+  return at.toISOString()
+}
+
 const troopTables = (side: Element | null) =>
   [...(side?.querySelectorAll('table') ?? [])].filter((table) => table.querySelector('img.unit'))
 
@@ -67,12 +89,9 @@ export function parseScoutReport(document: Document): ScoutReport | null {
     }
   }
 
-  const at = report.querySelector('.header .time')?.textContent?.trim()
-  if (!at) throw new Error('the report has no time')
-
   return {
     target: fieldOf(report.querySelector('.role.defender .troopHeadline a.village')),
-    at,
+    at: instant(report.querySelector('.header .time')?.textContent),
     scouts: {
       sent: scouts.reduce((sum, unit) => sum + unit.count, 0),
       lost: scouts.reduce((sum, unit) => sum + unit.lost, 0),

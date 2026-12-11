@@ -246,13 +246,15 @@ Built:
 - Whoever asked, def leaders and admins can cancel a request.
 - A pasted report of scouts who looked at a village's resources and troops is read: the village, its troops, its resources, its cranny and how many scouts went and died.
 - When the village has an open request, the bot posts the report in Discord with a mention of whoever asked, and the request closes. A report on a village nobody asked about is sent nowhere.
+- Only a report from after the request answers it. The report's date is in the time zone the game holds for the player, which it takes from their browser, so the web UI reads it in the browser's time zone.
 - The report is kept in Discord only. When it cannot be posted, the request stays open and the member is told to paste again.
 - Reports go to a scouting channel an admin picks in the group's settings, and to the def channel until one is picked.
 
 Known limits:
 
 - Units are named as the scout's game names them, so in the scout's language.
-- The report's date is shown as the game wrote it, in the scout's time zone. Nothing checks that a report is newer than the request it answers.
+- Only a date written as day.month.year is read, the one way a saved page shows. A report dated another way is reported as unreadable, which says when another way is in use.
+- A member who has set the game to another time zone than their browser's gets the report's time wrong by the difference.
 
 Out of scope:
 

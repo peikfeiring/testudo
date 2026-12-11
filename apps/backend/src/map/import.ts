@@ -1,6 +1,12 @@
 import { and, eq, isNull, lt, or, sql } from 'drizzle-orm'
 import { db } from '../db/client.ts'
-import { allianceDepartures, gameworlds, groups, mapVillages } from '../db/schema.ts'
+import {
+  allianceDepartures,
+  gameworlds,
+  groups,
+  mapPlayers,
+  mapVillages,
+} from '../db/schema.ts'
 import { parseMapSql, type MapVillage } from './parse.ts'
 
 const DAY_MS = 24 * 60 * 60 * 1000
@@ -80,6 +86,30 @@ async function noteDepartures(
   }
 }
 
+// Brings what is kept of each player in line with the map just stored: their
+// population now, and this import as the time they last grew if they are larger
+// than before. Players who are gone from the map are forgotten.
+async function notePopulations(tx: Transaction, gameworldId: number) {
+  await tx.execute(sql`
+    insert into ${mapPlayers} (gameworld_id, travian_player_id, population)
+    select gameworld_id, travian_player_id, sum(population)
+    from ${mapVillages}
+    where gameworld_id = ${gameworldId}
+    group by gameworld_id, travian_player_id
+    on conflict (gameworld_id, travian_player_id) do update set
+      grew_at = case
+        when excluded.population > ${mapPlayers.population} then excluded.grew_at
+        else ${mapPlayers.grewAt}
+      end,
+      population = excluded.population`)
+  await tx.execute(sql`
+    delete from ${mapPlayers}
+    where gameworld_id = ${gameworldId}
+      and travian_player_id not in (
+        select travian_player_id from ${mapVillages} where gameworld_id = ${gameworldId}
+      )`)
+}
+
 export async function importMap(gameworld: { id: number; host: string }) {
   const res = await fetch(`https://${gameworld.host}/map.sql`)
   if (!res.ok) throw new Error(`map export of ${gameworld.host} answered ${res.status}`)
@@ -96,6 +126,7 @@ export async function importMap(gameworld: { id: number; host: string }) {
         .values(batch.map((village) => ({ gameworldId: gameworld.id, ...village })))
     }
     await noteDepartures(tx, gameworld.id, before, villages)
+    await notePopulations(tx, gameworld.id)
     await tx
       .update(gameworlds)
       .set({ mapImportedAt: new Date() })

@@ -8,6 +8,7 @@ import { NewCall } from './NewCall.tsx'
 import { go, Link, usePath } from './route.tsx'
 import { NewScoutRequest } from './Scouting.tsx'
 import { Settings } from './Settings.tsx'
+import { Tools } from './Tools.tsx'
 
 type User = { id: number; discordUsername: string; canCreateGroups: boolean; isOwner: boolean }
 
@@ -61,7 +62,7 @@ export function App() {
   const locked = shields.filter((shield) => shield.locked).length
 
   const callId = /^\/calls\/(\d+)$/.exec(path)?.[1]
-  const groupPath = /^\/groups\/(\d+)(\/call|\/scout|\/settings)?$/.exec(path)
+  const groupPath = /^\/groups\/(\d+)(\/call|\/scout|\/settings|\/tools)?$/.exec(path)
   const withId = (id: string | null | undefined) =>
     groups?.find((candidate) => String(candidate.id) === id)
   // The dashboard at / shows the group chosen last time, or the first one.
@@ -122,6 +123,20 @@ export function App() {
         )}
       </header>
 
+      {user && group && (!groupPath?.[2] || groupPath[2] === '/tools') && (
+        <nav className="group-nav" aria-label="Pages">
+          <Link to={`/groups/${group.id}`} aria-current={groupPath?.[2] ? undefined : 'page'}>
+            Dashboard
+          </Link>
+          <Link
+            to={`/groups/${group.id}/tools`}
+            aria-current={groupPath?.[2] ? 'page' : undefined}
+          >
+            Tools
+          </Link>
+        </nav>
+      )}
+
       <main>
         {user?.isOwner && path === '/settings' ? (
           <Settings onChanged={() => void loadUser()} />
@@ -144,6 +159,8 @@ export function App() {
           </>
         ) : user && group && groupPath?.[2] === '/settings' ? (
           <GroupSettings group={group} userId={user.id} />
+        ) : group && groupPath?.[2] === '/tools' ? (
+          <Tools group={group} />
         ) : group && groupPath?.[2] === '/scout' ? (
           <NewScoutRequest group={group} />
         ) : group && groupPath?.[2] ? (

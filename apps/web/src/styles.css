@@ -204,6 +204,35 @@ body {
   padding-block: clamp(1.5rem, 5vw, 3rem) 0;
 }
 
+.group-nav {
+  display: flex;
+  gap: 1.5rem;
+  margin-top: 1.25rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.group-nav a {
+  margin-bottom: -1px;
+  padding: 0.5rem 0;
+  border-bottom: 2px solid transparent;
+  color: var(--muted);
+  font-stretch: 75%;
+  font-weight: 700;
+  font-size: 0.8125rem;
+  letter-spacing: 0.08em;
+  text-decoration: none;
+  text-transform: uppercase;
+}
+
+.group-nav a:hover {
+  color: var(--ink);
+}
+
+.group-nav a[aria-current='page'] {
+  border-bottom-color: var(--bottle);
+  color: var(--ink);
+}
+
 .back {
   display: inline-block;
   margin-bottom: 1rem;
@@ -426,6 +455,7 @@ body {
 /* Names of players and members can be long, so this wraps where a row's other
    details do not. */
 .row-centered .departure-about,
+.row-centered .finder-about,
 .row-centered .scout-about {
   min-width: min(100%, 14rem);
   white-space: normal;

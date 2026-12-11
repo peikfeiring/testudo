@@ -64,6 +64,7 @@ Every record belongs to a group, and a group belongs to one gameworld. That sing
 | --- | --- | --- |
 | Gameworld | Server address, speed, start date | One per Travian server |
 | Map village | Coordinates, name, owner, alliance, population | Imported from the gameworld's public map export. Verify the export's address and format in phase 0 |
+| Map player | A player's population over all their villages, and when it last grew | The one thing kept from night to night, as each import replaces the map whole |
 | User | Discord identity | No passwords stored |
 | Group | An alliance on one gameworld, its Discord server and channel settings | The tenant boundary |
 | Membership | User in a group, with a role: member, def leader or admin | Admin comes from Manage Server in Discord, or is given by hand like def leader |
@@ -274,6 +275,20 @@ Status on 2026-12-11: built.
 - A notice nobody has handled follows the player: it says where they are now, and goes away when they are back in the alliance.
 - The map is a day old at most, so a notice comes the night after the player left. An alliance that is gone from the map altogether gives no notices.
 - Nothing is posted in Discord about it.
+
+## Tools
+
+Asked for by the owner on 2026-12-11, beside the phases: a tools page next to the alliance dashboard, with the inactive finder as its first tool.
+
+Status on 2026-12-11: built.
+
+- A group has two pages for every member: the dashboard and the tools. Tools that are not about the alliance's defense go on the tools page.
+- The inactive finder lists the villages of players whose population has not grown for a number of days, within a distance of one of the member's own villages or of coordinates they give, nearest first.
+- It works from the nightly map only. Each import notes, for every player, their population over all villages and whether it is larger than the night before. A player who builds grows, so one who has stood still or shrunk for days is taken to be inactive.
+- The group's own alliance and the Natars are left out. The Natars are the player with id 1, checked on one gameworld.
+- Counting starts when this is deployed, from the map stored then: a player can be known to have stood still only for as long as Testudo has followed the gameworld. The finder says so when it is asked for more days than that.
+- Distance is a straight line and ignores that the map wraps at its edges. At most 100 fields, 60 days and 200 villages.
+- Standing still is not proof. A player who only trains troops, or who is at the building limit, does not grow either.
 
 ## Phase 2: Smarter defense
 

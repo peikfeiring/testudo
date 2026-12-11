@@ -50,6 +50,26 @@ export const mapVillages = pgTable(
   (t) => [primaryKey({ columns: [t.gameworldId, t.x, t.y] })],
 )
 
+// The one thing kept of a player from night to night: when they last grew. The map
+// itself is replaced whole by every import. A player who is building grows, so one
+// whose population has stood still or shrunk for days is taken to be inactive.
+export const mapPlayers = pgTable(
+  'map_players',
+  {
+    gameworldId: ref()
+      .notNull()
+      .references(() => gameworlds.id, { onDelete: 'cascade' }),
+    travianPlayerId: integer().notNull(),
+    // Of all the player's villages together, on the last map.
+    population: integer().notNull(),
+    // The import that last found the player larger than the one before it did. For
+    // a player seen for the first time, that import.
+    grewAt: instant().notNull().defaultNow(),
+    firstSeenAt: instant().notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.gameworldId, t.travianPlayerId] })],
+)
+
 export const users = pgTable('users', {
   id: id(),
   discordUserId: text().notNull().unique(),

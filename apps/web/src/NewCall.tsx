@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
+import { CoordinateInputs } from './CoordinateInputs.tsx'
 import type { Group } from './Groups.tsx'
 import { go, Link } from './route.tsx'
 
@@ -122,28 +123,7 @@ export function NewCall({ group }: { group: Group }) {
                 <span className="field-label">
                   {mine.length > 0 ? 'Coordinates' : 'Attacked village'}
                 </span>
-                <span className="coordinate-inputs">
-                  <input
-                    type="number"
-                    min={-400}
-                    max={400}
-                    placeholder="x"
-                    aria-label="x coordinate"
-                    value={x}
-                    onChange={(event) => setX(event.target.value)}
-                    required
-                  />
-                  <input
-                    type="number"
-                    min={-400}
-                    max={400}
-                    placeholder="y"
-                    aria-label="y coordinate"
-                    value={y}
-                    onChange={(event) => setY(event.target.value)}
-                    required
-                  />
-                </span>
+                <CoordinateInputs x={x} y={y} onX={setX} onY={setY} />
                 <span className="field-hint" aria-live="polite">
                   {target === undefined
                     ? mine.length > 0

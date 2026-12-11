@@ -1,8 +1,25 @@
 import { gameworldFromUrl } from '@testudo/parsers'
-import type { GroupSettings, GroupStatus } from '@testudo/protocol'
-import { and, count, countDistinct, desc, eq, gt, inArray, isNull, max, sum } from 'drizzle-orm'
+import type { GroupSettings, GroupStatus, InactiveVillages } from '@testudo/protocol'
+import {
+  and,
+  count,
+  countDistinct,
+  desc,
+  eq,
+  gt,
+  inArray,
+  isNull,
+  lte,
+  max,
+  min,
+  ne,
+  or,
+  sql,
+  sum,
+} from 'drizzle-orm'
 import { Hono } from 'hono'
 import { sessionUser } from './auth.ts'
+import { MAX_COORDINATE } from './calls.ts'
 import { db } from './db/client.ts'
 import {
   accounts,
@@ -11,6 +28,7 @@ import {
   defCalls,
   gameworlds,
   groups,
+  mapPlayers,
   mapVillages,
   memberships,
   users,
@@ -30,6 +48,12 @@ const NOT_IN_GROUP = 'You are not in that group.'
 // attack has long landed.
 const ATTACKS_FRESH_MS = 24 * 60 * 60 * 1000
 const NOT_ADMIN = 'Only an admin of the group can change its settings.'
+// The game's own tribe holds the first player's place on the map. Its villages
+// never grow and are nobody's to find. Checked on ts8.x1.europe.travian.com.
+const NATARS_PLAYER_ID = 1
+const MAX_FINDER_DISTANCE = 100
+const MAX_INACTIVE_DAYS = 60
+const MAX_FOUND = 200
 const NOT_LEADER = 'Only def leaders and admins of the group can do that.'
 const NOT_A_MEMBER = 'That person is not in this group.'
 // No two villages on a Travian map are further apart than this.
@@ -245,6 +269,75 @@ export const groupRoutes = new Hono<{ Variables: { user: SessionUser } }>()
       underAttack,
       mine,
     })
+  })
+  .get('/groups/:groupId/tools/inactive', async (c) => {
+    const group = await groupOf(c.get('user').id, Number(c.req.param('groupId')))
+    if (!group) return c.json({ error: NOT_IN_GROUP }, 403)
+    const asked = (name: string, low: number, high: number) => {
+      const value = c.req.query(name)?.trim() ? Number(c.req.query(name)) : NaN
+      return Number.isInteger(value) && value >= low && value <= high ? value : null
+    }
+    const x = asked('x', -MAX_COORDINATE, MAX_COORDINATE)
+    const y = asked('y', -MAX_COORDINATE, MAX_COORDINATE)
+    const within = asked('distance', 1, MAX_FINDER_DISTANCE)
+    const days = asked('days', 1, MAX_INACTIVE_DAYS)
+    if (x === null || y === null) {
+      return c.json({ error: 'Those are not coordinates on the map.' }, 400)
+    }
+    if (within === null) {
+      return c.json({ error: `Give the distance in fields, from 1 to ${MAX_FINDER_DISTANCE}.` }, 400)
+    }
+    if (days === null) {
+      return c.json({ error: `Give the days as a whole number, from 1 to ${MAX_INACTIVE_DAYS}.` }, 400)
+    }
+
+    // The database stamped these times, so its clock is the one to count days by.
+    const wholeDaysSince = (instant: unknown) =>
+      sql<number>`floor(extract(epoch from now() - ${instant}) / 86400)`.mapWith(Number)
+    const onGameworld = eq(mapPlayers.gameworldId, group.gameworldId)
+    const [watched] = await db
+      .select({ days: wholeDaysSince(min(mapPlayers.firstSeenAt)) })
+      .from(mapPlayers)
+      .where(onGameworld)
+    // A straight line, which ignores that the map wraps around at its edges.
+    const distance = sql<number>`sqrt(power(${mapVillages.x} - ${x}, 2) + power(${mapVillages.y} - ${y}, 2))`
+    const villages = await db
+      .select({
+        x: mapVillages.x,
+        y: mapVillages.y,
+        name: mapVillages.name,
+        player: mapVillages.playerName,
+        alliance: mapVillages.allianceTag,
+        population: mapVillages.population,
+        playerPopulation: mapPlayers.population,
+        distance: distance.mapWith(Number),
+        inactiveDays: wholeDaysSince(mapPlayers.grewAt),
+      })
+      .from(mapVillages)
+      .innerJoin(
+        mapPlayers,
+        and(
+          eq(mapPlayers.gameworldId, mapVillages.gameworldId),
+          eq(mapPlayers.travianPlayerId, mapVillages.travianPlayerId),
+        ),
+      )
+      .where(
+        and(
+          onGameworld,
+          lte(mapPlayers.grewAt, sql`now() - make_interval(days => ${days})`),
+          sql`${distance} <= ${within}`,
+          ne(mapVillages.travianPlayerId, NATARS_PLAYER_ID),
+          group.allianceId
+            ? or(
+                isNull(mapVillages.travianAllianceId),
+                ne(mapVillages.travianAllianceId, group.allianceId),
+              )
+            : undefined,
+        ),
+      )
+      .orderBy(distance, mapVillages.x, mapVillages.y)
+      .limit(MAX_FOUND)
+    return c.json<InactiveVillages>({ watchedDays: watched?.days ?? 0, villages })
   })
   .post('/groups/:groupId/departures/:departureId/handled', async (c) => {
     const user = c.get('user')

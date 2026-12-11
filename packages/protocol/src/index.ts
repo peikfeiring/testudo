@@ -168,3 +168,25 @@ export type GroupStatus = {
 }
 
 export type CaptureKind = 'villages'
+
+// What the inactive finder found: villages near a place whose player has not grown
+// for some days, nearest first.
+export type InactiveVillages = {
+  // For how many whole days Testudo has followed the populations on the gameworld.
+  // Nobody can be known to have stood still for longer than that.
+  watchedDays: number
+  villages: {
+    x: number
+    y: number
+    name: string
+    player: string
+    alliance: string | null
+    population: number
+    // Of all the player's villages together.
+    playerPopulation: number
+    // In fields, in a straight line.
+    distance: number
+    // Whole days since the player's population last grew.
+    inactiveDays: number
+  }[]
+}

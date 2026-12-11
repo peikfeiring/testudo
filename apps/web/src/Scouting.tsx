@@ -1,6 +1,7 @@
 import type { ScoutRequest } from '@testudo/protocol'
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { coordinates } from './callParts.tsx'
+import { CoordinateInputs } from './CoordinateInputs.tsx'
 import type { Group } from './Groups.tsx'
 import { go, Link } from './route.tsx'
 
@@ -160,28 +161,7 @@ export function NewScoutRequest({ group }: { group: Group }) {
           <div className="card-body">
             <div className="field">
               <span className="field-label">Village to scout</span>
-              <span className="coordinate-inputs">
-                <input
-                  type="number"
-                  min={-400}
-                  max={400}
-                  placeholder="x"
-                  aria-label="x coordinate"
-                  value={x}
-                  onChange={(event) => setX(event.target.value)}
-                  required
-                />
-                <input
-                  type="number"
-                  min={-400}
-                  max={400}
-                  placeholder="y"
-                  aria-label="y coordinate"
-                  value={y}
-                  onChange={(event) => setY(event.target.value)}
-                  required
-                />
-              </span>
+              <CoordinateInputs x={x} y={y} onX={setX} onY={setY} />
               <span className="field-hint" aria-live="polite">
                 {target === undefined
                   ? 'The coordinates of the village.'

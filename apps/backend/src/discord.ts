@@ -1,4 +1,10 @@
-import { ChannelType, DiscordAPIError, PermissionFlagsBits, RESTJSONErrorCodes } from 'discord.js'
+import {
+  ChannelType,
+  DiscordAPIError,
+  PermissionFlagsBits,
+  RESTJSONErrorCodes,
+  type APIEmbed,
+} from 'discord.js'
 import { bot } from './bot.ts'
 import type { CallMessage } from './call-message.ts'
 import { env } from './env.ts'
@@ -70,6 +76,22 @@ export async function sendCallMessage(
   const sent = await (await textChannel(channelId)).send({ ...message, ...ping })
   // A server that does not let the bot open threads still gets the call.
   await sent.startThread({ name: threadName.slice(0, 100) }).catch(console.error)
+  return sent.id
+}
+
+// Posts what scouts found and mentions the Discord user who asked for it. Returns
+// the id of the posted message, or null when no bot is running.
+export async function sendScoutReport(
+  channelId: string,
+  message: { embeds: APIEmbed[] },
+  askedByUserId: string,
+) {
+  if (!bot.isReady()) return null
+  const sent = await (await textChannel(channelId)).send({
+    ...message,
+    content: `<@${askedByUserId}> the village you asked about was scouted.`,
+    allowedMentions: { users: [askedByUserId] },
+  })
   return sent.id
 }
 

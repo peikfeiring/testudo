@@ -1,4 +1,5 @@
-import type { ScoutRequest } from '@testudo/protocol'
+import type { ScoutReport } from '@testudo/parsers'
+import type { ScoutReportOutcome, ScoutRequest } from '@testudo/protocol'
 import { and, eq, isNull, or, sql, type SQL } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/pg-core'
 import { Hono } from 'hono'
@@ -6,7 +7,9 @@ import { sessionUser } from './auth.ts'
 import { between, MAX_COORDINATE, NOT_IN_GROUP, roleIn, whole } from './calls.ts'
 import { db } from './db/client.ts'
 import { groups, mapVillages, memberships, scoutRequests, users } from './db/schema.ts'
+import { sendScoutReport } from './discord.ts'
 import { roleOf, syncMembershipsIfStale } from './memberships.ts'
+import { scoutReportMessage } from './scout-message.ts'
 
 type SessionUser = NonNullable<Awaited<ReturnType<typeof sessionUser>>>
 
@@ -53,6 +56,45 @@ async function loadRequests(where: SQL | undefined): Promise<ScoutRequest[]> {
       scout: scoutUserId === null ? null : { userId: scoutUserId, name: scout! },
     }),
   )
+}
+
+// Answers the group's open request for the scouted village: the report is posted in
+// Discord with a mention of whoever asked, and the request is closed. The report is
+// kept nowhere else, so the request stays open when it could not be posted.
+export async function answerScoutRequest(
+  groupId: number,
+  scoutedBy: string,
+  report: ScoutReport,
+): Promise<ScoutReportOutcome> {
+  const [request] = await loadRequests(
+    and(
+      eq(scoutRequests.groupId, groupId),
+      eq(scoutRequests.targetX, report.target.x),
+      eq(scoutRequests.targetY, report.target.y),
+      isOpen,
+    ),
+  )
+  if (!request) return 'not_asked'
+  const [to] = await db
+    .select({
+      channelId: sql<string>`coalesce(${groups.scoutChannelId}, ${groups.defChannelId})`,
+      askedBy: users.discordUserId,
+    })
+    .from(groups)
+    .innerJoin(users, eq(users.id, request.requestedBy.userId))
+    .where(eq(groups.id, groupId))
+  try {
+    const message = scoutReportMessage(request, report, scoutedBy)
+    if (!(await sendScoutReport(to!.channelId, message, to!.askedBy))) return 'not_posted'
+  } catch (error) {
+    console.error(`scouting request ${request.id}: the report was not posted in Discord`, error)
+    return 'not_posted'
+  }
+  await db
+    .update(scoutRequests)
+    .set({ status: 'scouted' })
+    .where(and(eq(scoutRequests.id, request.id), isOpen))
+  return 'posted'
 }
 
 const NOT_FOUND = 'There is no such scouting request in your groups.'

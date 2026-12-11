@@ -43,6 +43,7 @@ async function groupOf(userId: number, groupId: number) {
       guildId: groups.discordGuildId,
       defChannelId: groups.defChannelId,
       pingDistance: groups.pingDistance,
+      scoutChannelId: groups.scoutChannelId,
       allianceId: groups.travianAllianceId,
       role: roleOf,
     })
@@ -245,6 +246,7 @@ export const groupRoutes = new Hono<{ Variables: { user: SessionUser } }>()
       alliances: await alliancesOn(group.gameworldId),
       defChannelId: group.defChannelId,
       pingDistance: group.pingDistance,
+      scoutChannelId: group.scoutChannelId,
       channels: guildOptions(group.guildId)?.channels ?? null,
       people,
     } as GroupSettings)
@@ -269,6 +271,26 @@ export const groupRoutes = new Hono<{ Variables: { user: SessionUser } }>()
     await db
       .update(groups)
       .set({ defChannelId: defChannelId as string, pingDistance: distance })
+      .where(eq(groups.id, group.id))
+    return c.body(null, 204)
+  })
+  .put('/groups/:groupId/scouting', async (c) => {
+    const group = await groupOf(c.get('user').id, Number(c.req.param('groupId')))
+    if (!group) return c.json({ error: NOT_IN_GROUP }, 403)
+    if (group.role !== 'admin') return c.json({ error: NOT_ADMIN }, 403)
+    const body = (await c.req.json().catch(() => null)) as Record<string, unknown> | null
+    const scoutChannelId = body?.scoutChannelId
+    // Null puts scout reports back in the channel for def calls.
+    const channelIsKnown =
+      scoutChannelId === null ||
+      scoutChannelId === group.scoutChannelId ||
+      guildOptions(group.guildId)?.channels.some((channel) => channel.id === scoutChannelId)
+    if (!channelIsKnown) {
+      return c.json({ error: "Pick a channel from the group's Discord server." }, 400)
+    }
+    await db
+      .update(groups)
+      .set({ scoutChannelId: scoutChannelId as string | null })
       .where(eq(groups.id, group.id))
     return c.body(null, 204)
   })

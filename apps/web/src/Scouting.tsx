@@ -6,7 +6,16 @@ import { go, Link } from './route.tsx'
 
 const REFRESH_MS = 10_000
 
-export function ScoutRequests({ group, userId }: { group: Group; userId: number }) {
+export function ScoutRequests({
+  group,
+  userId,
+  reloadOn,
+}: {
+  group: Group
+  userId: number
+  // Changes when a page was pasted, which can have answered a request.
+  reloadOn: number
+}) {
   const [requests, setRequests] = useState<ScoutRequest[] | null>(null)
   const [error, setError] = useState('')
 
@@ -20,6 +29,7 @@ export function ScoutRequests({ group, userId }: { group: Group; userId: number 
     const timer = setInterval(load, REFRESH_MS)
     return () => clearInterval(timer)
   }, [load])
+  useEffect(() => void load(), [load, reloadOn])
 
   async function act(request: ScoutRequest, method: string, path: string) {
     setError('')
@@ -141,7 +151,8 @@ export function NewScoutRequest({ group }: { group: Group }) {
         <h1 className="headline">Request scouting</h1>
         <p className="lede">
           {group.name} on {group.gameworld}. The request is listed on the dashboard, where a member
-          can say they will scout it.
+          can say they will scout it. When somebody pastes their scout report on the village into
+          Testudo, it is posted in Discord with a mention of you.
         </p>
       </header>
       <section className="section">

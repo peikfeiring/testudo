@@ -231,11 +231,12 @@ Web UI:
 
 Asked for by the owner on 2026-12-10, beside the phases: a member asks the group to scout a village, another says they will, and the scout's report reaches whoever asked.
 
-Status on 2026-12-10: the request is built, the report is not. A request only closes when it is cancelled, until the report part is in.
+Status on 2026-12-11: built. Not yet tried with a real paste and a real Discord post.
 
 Owner tasks:
 
-- [ ] Save a scout report as the browser copies it. The parser for reports cannot be written without it.
+- [x] Save a scout report as the browser copies it.
+- [ ] Save a report of scouts who looked at defenses, and one of scouts who all died. Neither is read yet.
 
 Built:
 
@@ -243,12 +244,15 @@ Built:
 - A village has one open request at a time.
 - A member says "I'll scout it" on a request, and the group sees who. One member at a time, and they can step back.
 - Whoever asked, def leaders and admins can cancel a request.
+- A pasted report of scouts who looked at a village's resources and troops is read: the village, its troops, its resources, its cranny and how many scouts went and died.
+- When the village has an open request, the bot posts the report in Discord with a mention of whoever asked, and the request closes. A report on a village nobody asked about is sent nowhere.
+- The report is kept in Discord only. When it cannot be posted, the request stays open and the member is told to paste again.
+- Reports go to a scouting channel an admin picks in the group's settings, and to the def channel until one is picked.
 
-To build once the sample is there:
+Known limits:
 
-- Parse a pasted scout report.
-- When a report on a village with an open request is pasted, post the report in Discord with a ping to whoever asked, and close the request.
-- A scouting channel of its own, picked by an admin in the group's settings. Until one is picked, reports go to the def channel.
+- Units are named as the scout's game names them, so in the scout's language.
+- The report's date is shown as the game wrote it, in the scout's time zone. Nothing checks that a report is newer than the request it answers.
 
 Out of scope:
 

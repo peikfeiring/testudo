@@ -1,6 +1,4 @@
-import { whole } from './page.ts'
-
-export type Coordinates = { x: number; y: number }
+import { fieldOf, whole, type Coordinates } from './page.ts'
 
 // Troops the player has sent to reinforce a village, as the rally point lists them
 // while they are on their way.
@@ -15,19 +13,6 @@ export type SentReinforcement = {
   // How many of each unit, under the game's own name for it: u1 to u10 are the
   // units of the first tribe, u11 to u20 of the second, and uhero is the hero.
   units: Record<string, number>
-}
-
-// The game numbers the fields of its map row by row from the top left corner.
-const MAP_RADIUS = 200
-const MAP_WIDTH = 2 * MAP_RADIUS + 1
-
-function fieldOf(link: Element | null): Coordinates {
-  const field = Number(new URL(link!.getAttribute('href')!, 'https://game').searchParams.get('d'))
-  if (!Number.isInteger(field) || field < 1) throw new Error('a village link names no field')
-  return {
-    x: ((field - 1) % MAP_WIDTH) - MAP_RADIUS,
-    y: MAP_RADIUS - Math.floor((field - 1) / MAP_WIDTH),
-  }
 }
 
 function unitName(icon: Element) {

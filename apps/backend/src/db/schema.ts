@@ -81,6 +81,8 @@ export const groups = pgTable(
     // A new call pings the defenders who have a village within this many fields of
     // the attacked one.
     pingDistance: smallint().notNull().default(30),
+    // Where scout reports are posted. Null: in the def channel.
+    scoutChannelId: text(),
     // The Travian alliance the group plays as, chosen by an admin. Its size on the
     // map is what "how much of the alliance uses Testudo" is measured against.
     travianAllianceId: integer(),
@@ -302,7 +304,8 @@ export const reinforcements = pgTable(
   ],
 )
 
-export const scoutRequestStatus = pgEnum('scout_request_status', ['open', 'cancelled'])
+// Scouted: answered by a scout report, which was posted in Discord and is not kept here.
+export const scoutRequestStatus = pgEnum('scout_request_status', ['open', 'cancelled', 'scouted'])
 
 // A member's wish to have a village scouted, most often an enemy's.
 export const scoutRequests = pgTable(

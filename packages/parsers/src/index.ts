@@ -1,7 +1,5 @@
 export { gameworldFromUrl, type Gameworld } from './gameworld.ts'
 export { parseOwnPlayer, type OwnPlayer } from './own-player.ts'
-export {
-  parseOutgoingReinforcements,
-  type Coordinates,
-  type SentReinforcement,
-} from './rally-point.ts'
+export type { Coordinates } from './page.ts'
+export { parseOutgoingReinforcements, type SentReinforcement } from './rally-point.ts'
+export { parseScoutReport, type ScoutReport } from './scout-report.ts'

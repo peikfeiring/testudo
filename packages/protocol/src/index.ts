@@ -1,22 +1,29 @@
-import type { OwnPlayer, SentReinforcement } from '@testudo/parsers'
+import type { OwnPlayer, ScoutReport, SentReinforcement } from '@testudo/parsers'
 
 // What the web UI sends to the backend after reading a game page that a member
 // copied in the game and pasted into Testudo. The page itself stays in the
 // browser. Every page names the account and its villages. The reinforcements on
 // their way out of a village are there when the page showed any, which the rally
-// point does. A pasted page does not say which gameworld it is from, so that is
-// the gameworld of the group it was pasted into.
+// point does. What scouts found is there when the page was their report. A pasted
+// page does not say which gameworld it is from, so that is the gameworld of the
+// group it was pasted into.
 export type Capture = {
   gameworld: string
   ownPlayer: OwnPlayer
   reinforcements?: SentReinforcement[]
+  scoutReport?: ScoutReport
 }
 
 // The parts of a capture, by the name of the parser that reads each.
-export type Parser = 'ownPlayer' | 'outgoingReinforcements'
+export type Parser = 'ownPlayer' | 'outgoingReinforcements' | 'scoutReport'
+
+// What became of a pasted scout report: posted in Discord for whoever asked for the
+// village to be scouted, not posted because nobody asked, or not posted because
+// Discord could not be reached, in which case the request stays open.
+export type ScoutReportOutcome = 'posted' | 'not_asked' | 'not_posted'
 
 export type IngestResult =
-  | { synced: true; group: string; account: string }
+  | { synced: true; group: string; account: string; scoutReport?: ScoutReportOutcome }
   | { synced: false; reason: 'no_group' | 'account_not_on_map' }
 
 // What the web UI sends when a parser could not read a pasted game page, so that a
@@ -92,6 +99,8 @@ export type GroupSettings = {
   // a defender's village may be for them to be pinged.
   defChannelId: string
   pingDistance: number
+  // Where the bot posts scout reports. Null: in the channel for def calls.
+  scoutChannelId: string | null
   // The text channels of the group's Discord server. Null while the bot cannot see it.
   channels: { id: string; name: string }[] | null
   // Everyone in the group who has signed in or answered a call.

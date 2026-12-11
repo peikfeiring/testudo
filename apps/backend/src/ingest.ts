@@ -18,6 +18,7 @@ import {
   villages,
 } from './db/schema.ts'
 import { syncMembershipsIfStale } from './memberships.ts'
+import { answerScoutRequest } from './scouting.ts'
 import { arrivalTime, upkeepOf } from './units.ts'
 
 const MAX_VILLAGES = 500
@@ -27,6 +28,8 @@ const MAX_REINFORCEMENTS = 200
 const MAX_COORDINATE = 400
 const MAX_ARRIVES_IN_SECONDS = 30 * 24 * 60 * 60
 const MAX_UNITS = 10_000_000
+const MAX_TROOP_KINDS = 100
+const MAX_RESOURCES = 100_000_000
 
 const isInt = (value: unknown): value is number => Number.isInteger(value)
 const isName = (value: unknown): value is string =>
@@ -71,6 +74,33 @@ function areReinforcements(sent: unknown, own: Capture['ownPlayer']) {
   return true
 }
 
+// The report's date is shown as the page wrote it, so it is held to what a date is
+// written with.
+const REPORT_DATE = /^[\p{L}\d .,:/-]{1,40}$/u
+
+function isScoutReport(report: Partial<NonNullable<Capture['scoutReport']>> | null) {
+  const { target, scouts, troops, resources } = report ?? {}
+  if (
+    !isAmong(target?.x, -MAX_COORDINATE, MAX_COORDINATE) ||
+    !isAmong(target.y, -MAX_COORDINATE, MAX_COORDINATE) ||
+    typeof report!.at !== 'string' ||
+    !REPORT_DATE.test(report!.at) ||
+    !isAmong(scouts?.sent, 1, MAX_UNITS) ||
+    !isAmong(scouts.lost, 0, scouts.sent) ||
+    !isAmong(report!.cranny, 0, MAX_RESOURCES)
+  ) {
+    return false
+  }
+  for (const kind of ['lumber', 'clay', 'iron', 'crop'] as const) {
+    if (!isAmong(resources?.[kind], 0, MAX_RESOURCES)) return false
+  }
+  if (!Array.isArray(troops) || troops.length > MAX_TROOP_KINDS) return false
+  return troops.every(
+    (kind) =>
+      isName(kind?.unit) && isAmong(kind.count, 1, MAX_UNITS) && isAmong(kind.lost, 0, MAX_UNITS),
+  )
+}
+
 // The capture, or the parser whose part of it cannot be right.
 function readCapture(body: unknown): Capture | { malformed: Parser } {
   const capture = body as Partial<Capture> | null
@@ -78,11 +108,14 @@ function readCapture(body: unknown): Capture | { malformed: Parser } {
     return { malformed: 'ownPlayer' }
   }
   if (!isOwnPlayer(capture.ownPlayer)) return { malformed: 'ownPlayer' }
-  const { gameworld, ownPlayer, reinforcements } = capture as Capture
+  const { gameworld, ownPlayer, reinforcements, scoutReport } = capture as Capture
   if (reinforcements !== undefined && !areReinforcements(reinforcements, ownPlayer)) {
     return { malformed: 'outgoingReinforcements' }
   }
-  return { gameworld, ownPlayer, reinforcements }
+  if (scoutReport !== undefined && !isScoutReport(scoutReport)) {
+    return { malformed: 'scoutReport' }
+  }
+  return { gameworld, ownPlayer, reinforcements, scoutReport }
 }
 
 // Short, plain values only: a report says where a parser failed, never what was on the page.
@@ -280,5 +313,13 @@ export const ingest = new Hono()
     }
   })
   for (const callId of callsToUpdate) await publishCall(callId)
-  return c.json<IngestResult>({ synced: true, group: group.name, account: ownPlayer.name })
+  const scoutReport =
+    capture.scoutReport &&
+    (await answerScoutRequest(group.id, user.discordUsername, capture.scoutReport))
+  return c.json<IngestResult>({
+    synced: true,
+    group: group.name,
+    account: ownPlayer.name,
+    scoutReport,
+  })
 })

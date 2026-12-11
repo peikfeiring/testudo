@@ -141,6 +141,13 @@
       "when": 1796913686950,
       "tag": "0019_scout_requests",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1796973959003,
+      "tag": "0020_scout_reports",
+      "breakpoints": true
     }
   ]
 }

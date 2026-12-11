@@ -25,7 +25,7 @@ type ActionStyle =
 
 const SHIELDS = 10
 const MADDER = 0xa3271d
-const BOTTLE = 0x1e4a3a
+export const BOTTLE = 0x1e4a3a
 const MUTED = 0x536259
 
 const amount = (upkeep: number) => upkeep.toLocaleString('en')

@@ -5,7 +5,7 @@ import { Link } from './route.tsx'
 
 export function GroupSettings({ group, userId }: { group: Group; userId: number }) {
   const [settings, setSettings] = useState<Settings | null | undefined>()
-  const [saved, setSaved] = useState<'alliance' | 'def calls' | null>(null)
+  const [saved, setSaved] = useState<'alliance' | 'def calls' | 'scouting' | null>(null)
   const [error, setError] = useState('')
 
   const load = useCallback(async () => {
@@ -44,6 +44,18 @@ export function GroupSettings({ group, userId }: { group: Group; userId: number 
     })
     setSaved(res.ok ? 'def calls' : null)
     setError(res.ok ? '' : ((await res.json().catch(() => null))?.error ?? 'That was not saved.'))
+  }
+
+  async function saveScouting(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const res = await fetch(`/api/groups/${group.id}/scouting`, {
+      method: 'PUT',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        scoutChannelId: new FormData(event.currentTarget).get('scoutChannelId') || null,
+      }),
+    })
+    setSaved(res.ok ? 'scouting' : null)
   }
 
   async function markDefender(personId: number, defender: boolean) {
@@ -182,6 +194,39 @@ export function GroupSettings({ group, userId }: { group: Group; userId: number 
               <div className="form-actions">
                 <button className="button button-small">Save def calls</button>
                 {saved === 'def calls' && (
+                  <span className="tag" role="status">
+                    Saved
+                  </span>
+                )}
+              </div>
+            </div>
+          </form>
+        </section>
+      )}
+
+      {settings?.channels && (
+        <section className="section">
+          <h2 className="section-title">Scouting</h2>
+          <form className="card" onSubmit={saveScouting} onChange={() => setSaved(null)}>
+            <div className="card-body">
+              <label className="field field-last">
+                <span className="field-label">Channel for scout reports</span>
+                <select name="scoutChannelId" defaultValue={settings.scoutChannelId ?? ''}>
+                  <option value="">The channel for def calls</option>
+                  {settings.channels.map((channel) => (
+                    <option key={channel.id} value={channel.id}>
+                      #{channel.name}
+                    </option>
+                  ))}
+                </select>
+                <span className="field-hint">
+                  When a member pastes a scout report on a village somebody asked about, the bot
+                  posts it here and mentions whoever asked.
+                </span>
+              </label>
+              <div className="form-actions">
+                <button className="button button-small">Save scouting</button>
+                {saved === 'scouting' && (
                   <span className="tag" role="status">
                     Saved
                   </span>

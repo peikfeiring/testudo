@@ -16,6 +16,13 @@ const plural = (count: number, one: string, many = `${one}s`) =>
 const COPY_AGAIN =
   'In the game, select the whole page and copy it, then paste it here: Ctrl+A, Ctrl+C and Ctrl+V, with ⌘ for Ctrl on a Mac.'
 
+const SCOUT_REPORT = {
+  posted: ' The scout report was posted in Discord for whoever asked for it.',
+  not_asked:
+    ' Nobody has asked for that village to be scouted, so the scout report was not sent on.',
+  not_posted: ' The scout report could not be posted in Discord. Paste it again in a while.',
+}
+
 function pastedText(pasted: Pasted, gameworld: string) {
   if (pasted.outcome === 'not_a_page') return `That is not a page of the game. ${COPY_AGAIN}`
   if (pasted.outcome === 'unreadable') {
@@ -33,7 +40,12 @@ function pastedText(pasted: Pasted, gameworld: string) {
     : pasted.reinforcements > 0
       ? ` and ${plural(pasted.reinforcements, 'reinforcement')} on the way`
       : ''
-  return `Read ${account}: ${plural(pasted.villages, 'village')}${troops}.`
+  const scouted = pasted.scoutReportUnread
+    ? ' The scout report on the page could not be read, and the problem was reported.'
+    : result.scoutReport
+      ? SCOUT_REPORT[result.scoutReport]
+      : ''
+  return `Read ${account}: ${plural(pasted.villages, 'village')}${troops}.${scouted}`
 }
 
 // Travian forbids any tool to read the game itself, in the browser or out of it.
@@ -57,7 +69,7 @@ function SendPage({ group, onSent }: { group: Group; onSent: () => void }) {
       <p className="section-hint">
         Travian lets no tool read the game, so you bring the page here. {COPY_AGAIN} Any page
         brings your villages up to date. The rally point's overview also brings the troops you
-        have on their way.
+        have on their way, and a scout report answers the scouting request for its village.
       </p>
       <div className="card">
         <div className="card-body">
@@ -91,6 +103,7 @@ export function Dashboard({
   const [calls, setCalls] = useState<DefCall[] | null>(null)
   const [status, setStatus] = useState<GroupStatus | null>(null)
   const reload = useRef(() => {})
+  const [pastes, setPastes] = useState(0)
 
   useEffect(() => {
     setCalls(null)
@@ -227,9 +240,15 @@ export function Dashboard({
         </div>
       </section>
 
-      <ScoutRequests group={group} userId={userId} />
+      <ScoutRequests group={group} userId={userId} reloadOn={pastes} />
 
-      <SendPage group={group} onSent={() => reload.current()} />
+      <SendPage
+        group={group}
+        onSent={() => {
+          reload.current()
+          setPastes((count) => count + 1)
+        }}
+      />
 
       {coverage && !everyoneJoined && (
         <section className="section">

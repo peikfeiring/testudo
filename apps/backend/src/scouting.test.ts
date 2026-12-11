@@ -45,7 +45,6 @@ const errorOf = async (res: Response) => ((await res.json()) as { error: string 
 
 const REPORT = {
   target: { x: 55, y: -66 },
-  at: '03.02.26, 14:05:09',
   scouts: { sent: 12, lost: 2 },
   troops: [
     { unit: 'Phalanx', count: 1250, lost: 5 },
@@ -62,9 +61,11 @@ const paste = (report: Record<string, unknown> = {}) =>
     body: JSON.stringify({
       gameworld: host,
       ownPlayer: { name: 'Sigrun', villages: [{ id: 1, name: 'Home', x: 1, y: 1 }] },
-      scoutReport: { ...REPORT, ...report },
+      // Scouted just now unless said otherwise, and so after whatever was asked before.
+      scoutReport: { ...REPORT, at: new Date(Date.now() + 2000).toISOString(), ...report },
     }),
   })
+const ago = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString()
 const pasted = async (report: Record<string, unknown> = {}) =>
   ((await (await paste(report)).json()) as Extract<IngestResult, { synced: true }>).scoutReport
 
@@ -223,8 +224,10 @@ test('nobody is told anything without signing in', async () => {
 
 test('a pasted scout report on a village somebody asked about is posted in Discord for them, and closes the request', async () => {
   await ask(asker, { note: 'before tonight' })
+  const at = new Date(Date.now() + 2000)
+  const stamp = Math.floor(at.getTime() / 1000)
 
-  expect(await pasted()).toBe('posted')
+  expect(await pasted({ at: at.toISOString() })).toBe('posted')
 
   expect(discord.sendScoutReport).toHaveBeenCalledExactlyOnceWith(
     'c',
@@ -234,13 +237,14 @@ test('a pasted scout report on a village somebody asked about is posted in Disco
           title: 'Scouted: Raven Rock (55|-66)',
           description: [
             'Village of Ulf',
+            `Scouted <t:${stamp}:R>, at <t:${stamp}:T> on <t:${stamp}:D>`,
             '**Troops:** 1,250 Phalanx (5 lost), 1 Hero',
             '**Resources:** 1,250 lumber, 640 clay, 0 iron, 45,000 crop',
             '**Cranny:** hides 200 of each',
             '**Scouts:** 12 sent, 2 lost',
             '> before tonight',
           ].join('\n'),
-          footer: { text: 'Scouted by scout. Their report is dated 03.02.26, 14:05:09' },
+          footer: { text: 'Scouted by scout' },
         }),
       ],
     },
@@ -271,6 +275,20 @@ test('a report on a village nobody asked about is posted nowhere', async () => {
   expect(await pasted({ target: { x: 9, y: 9 } })).toBe('not_asked')
   expect(discord.sendScoutReport).not.toHaveBeenCalled()
   expect(await open(asker)).toHaveLength(1)
+})
+
+test('a report from before the scouting was asked for does not answer it', async () => {
+  const before = ago(1)
+  await ask(asker)
+
+  expect(await pasted({ at: before })).toBe('too_old')
+  expect(await pasted({ at: ago(60 * 24 * 30) })).toBe('too_old')
+  expect(discord.sendScoutReport).not.toHaveBeenCalled()
+  expect(await open(asker)).toHaveLength(1)
+
+  // Where nobody has asked, there is nothing for a report to be too old for.
+  expect(await pasted({ at: before, target: { x: 9, y: 9 } })).toBe('not_asked')
+  expect(await pasted()).toBe('posted')
 })
 
 test('a report pasted a second time is not posted again', async () => {
@@ -317,7 +335,10 @@ test('a scout report that cannot be right is refused, and its parser named', asy
     { target: { x: 55 } },
     { target: { x: 401, y: 0 } },
     { at: '' },
-    { at: '<@everyone> 09:17' },
+    { at: '03.02.26, 14:05:09' },
+    { at: '2026-02-31T25:00:00.000Z' },
+    // Scouts do not report from the future.
+    { at: new Date(Date.now() + 3600_000).toISOString() },
     { scouts: { sent: 0, lost: 0 } },
     { scouts: { sent: 2, lost: 3 } },
     { troops: [{ unit: '', count: 1, lost: 0 }] },

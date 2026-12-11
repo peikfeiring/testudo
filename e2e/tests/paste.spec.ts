@@ -58,11 +58,17 @@ const troopRows = (counts: number[], dead: number[]) => `
 </table>`
 const found = (icon: string, value: number) =>
   `<div class="inlineIcon resources"><i class="${icon}"></i><span class="value">${value}</span></div>`
+// A date as a report writes it, in the time zone of the browser, which under these
+// tests is the time zone they run in themselves.
+const two = (part: number) => String(part).padStart(2, '0')
+const reportDate = (at: Date) =>
+  `${two(at.getDate())}.${two(at.getMonth() + 1)}.${two(at.getFullYear() % 100)}, ` +
+  `${two(at.getHours())}:${two(at.getMinutes())}:${two(at.getSeconds())}`
 // The report of two scouts sent from Sample Village, who found forty of a unit in
-// the village at the given coordinates.
-const scoutReport = (x: number, y: number) => `
+// the village at the given coordinates, at the given time.
+const scoutReport = (x: number, y: number, at: Date) => `
 <div id="reportWrapper">
-  <div class="header"><div class="time"><div class="text">03.02.26, 14:05:09</div></div></div>
+  <div class="header"><div class="time"><div class="text">${reportDate(at)}</div></div></div>
   <div class="body">
     <div class="role attacker">
       <div class="troopHeadline"><a class="village" href="/map?d=${field(0, 0)}">Sample Village</a></div>
@@ -262,14 +268,21 @@ test('a member pastes a scout report: it answers the scouting request for the vi
     await page.goto(WEB_URL)
     await expect(page.getByRole('listitem').filter({ hasText: 'Other Village (3|4)' })).toBeVisible()
 
-    await copyAndPaste(context, page, gamePage(OWN_VILLAGE, scoutReport(40, 40), 'reports'))
+    const now = new Date(Date.now() + 5000)
+    const yesterday = new Date(Date.now() - 24 * 3600_000)
+    await copyAndPaste(context, page, gamePage(OWN_VILLAGE, scoutReport(40, 40, now), 'reports'))
     await expect(page.getByRole('status')).toHaveText(
       'Read Sample Player: 1 village. Nobody has asked for that village to be scouted, so the scout report was not sent on.',
     )
 
+    await copyAndPaste(context, page, gamePage(OWN_VILLAGE, scoutReport(3, 4, yesterday), 'reports'))
+    await expect(page.getByRole('status')).toHaveText(
+      'Read Sample Player: 1 village. The scout report is from before the scouting was asked for, so it was not sent on. Scout the village again.',
+    )
+
     // The made-up group has no channel in Discord, so the report has nowhere to be
     // posted, and the request it would answer stays open.
-    await copyAndPaste(context, page, gamePage(OWN_VILLAGE, scoutReport(3, 4), 'reports'))
+    await copyAndPaste(context, page, gamePage(OWN_VILLAGE, scoutReport(3, 4, now), 'reports'))
     await expect(page.getByRole('status')).toHaveText(
       'Read Sample Player: 1 village. The scout report could not be posted in Discord. Paste it again in a while.',
     )
@@ -279,7 +292,7 @@ test('a member pastes a scout report: it answers the scouting request for the vi
     await copyAndPaste(
       context,
       page,
-      gamePage(OWN_VILLAGE, scoutReport(3, 4).replace('03.02.26, 14:05:09', ''), 'reports'),
+      gamePage(OWN_VILLAGE, scoutReport(3, 4, now).replace(reportDate(now), 'today'), 'reports'),
     )
     await expect(page.getByRole('status')).toHaveText(
       'Read Sample Player: 1 village. The scout report on the page could not be read, and the problem was reported.',

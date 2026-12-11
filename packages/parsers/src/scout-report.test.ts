@@ -92,7 +92,8 @@ const report = ({
 test('reads what the scouts found: the village, its troops, its resources and its cranny', () => {
   expect(parseScoutReport(parse(report()))).toEqual({
     target: { x: -7, y: 150 },
-    at: '03.02.26, 14:05:09',
+    // In the time zone of the browser that reads the page, as the game writes it.
+    at: new Date(2026, 1, 3, 14, 5, 9).toISOString(),
     scouts: { sent: 12, lost: 2 },
     troops: [
       { unit: 'Phalanx', count: 1250, lost: 0 },
@@ -140,6 +141,12 @@ test('fails loudly on a report it does not understand', () => {
     { resources: ['1', '2', '3', '?'] },
     { seen: amount('building_small tribe3 type23', '') },
     { time: ' ' },
+    // Ways of writing a date that no saved page shows, and a day that does not exist.
+    { time: '02/03/26, 02:05:09 pm' },
+    { time: '26/02/03, 14:05:09' },
+    { time: '3.2.26, 14:05:09' },
+    { time: '31.02.26, 14:05:09' },
+    { time: '03.02.26, 24:05:09' },
     { scouts: [] },
     { scouts: [SCOUTS, SCOUTS] },
     { scouts: [{ ...SCOUTS, dead: ['0'] }] },
@@ -157,7 +164,7 @@ test.skipIf(!existsSync(join(samples, 'clipboard-scout-report.html')))(
     const own = parseOwnPlayer(page)!.villages.map(({ x, y }) => ({ x, y }))
     const found = parseScoutReport(page)!
     expect(own).not.toContainEqual(found.target)
-    expect(found.at).toMatch(/\d/)
+    expect(Date.parse(found.at)).toBeLessThan(Date.now())
     expect(found.scouts.sent).toBeGreaterThan(0)
     expect(found.scouts.lost).toBeLessThanOrEqual(found.scouts.sent)
     for (const amount of [...Object.values(found.resources), found.cranny]) {

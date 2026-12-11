@@ -14,8 +14,12 @@ const village = (id: number, name: string, x: number | string, y: number | strin
 </div>`
 // A game page as the game lays it out: the account and its villages in the sidebar,
 // and whatever the page itself is about in its content.
-const gamePage = (villages: string, content = '') => `<!doctype html><title>Travian</title>
-<div id="content" class="build buildRallyPoint"><h1>Rally Point</h1>${content}</div>
+const gamePage = (
+  villages: string,
+  content = '',
+  kind = 'build buildRallyPoint',
+) => `<!doctype html><title>Travian</title>
+<div id="content" class="${kind}"><h1>Rally Point</h1>${content}</div>
 <div id="sidebarBoxActiveVillage"><div class="playerName">Sample Player</div></div>
 <div id="sidebarBoxVillageList"><div class="villageList">${villages}</div></div>`
 // 120 of the tribe's first unit and 10 of its fourth, half an hour from the village
@@ -39,6 +43,41 @@ const reinforcement = (fromX: number, fromY: number) => `
   </td></tr></tbody>
 </table>`
 const OWN_VILLAGE = village(1, 'Sample Village', 0, 0)
+
+const troopRows = (counts: number[], dead: number[]) => `
+<table>
+  <tbody class="units"><tr><th class="coords"></th>
+    ${counts.map((_, unit) => `<td class="uniticon"><img class="unit u${unit + 1}" alt="Unit ${unit + 1}"></td>`).join('')}
+  </tr></tbody>
+  <tbody class="units"><tr><th><i class="troopCount_small"></i></th>
+    ${counts.map((count) => `<td class="unit">${count}</td>`).join('')}
+  </tr></tbody>
+  <tbody class="units"><tr><th><i class="troopDead_small"></i></th>
+    ${dead.map((count) => `<td class="unit">${count}</td>`).join('')}
+  </tr></tbody>
+</table>`
+const found = (icon: string, value: number) =>
+  `<div class="inlineIcon resources"><i class="${icon}"></i><span class="value">${value}</span></div>`
+// The report of two scouts sent from Sample Village, who found forty of a unit in
+// the village at the given coordinates.
+const scoutReport = (x: number, y: number) => `
+<div id="reportWrapper">
+  <div class="header"><div class="time"><div class="text">03.02.26, 14:05:09</div></div></div>
+  <div class="body">
+    <div class="role attacker">
+      <div class="troopHeadline"><a class="village" href="/map?d=${field(0, 0)}">Sample Village</a></div>
+      ${troopRows([0, 2], [0, 0])}
+      <table class="additionalInformation"><tbody class="infos"><tr><th>Resources</th><td>
+        <div>${found('lumber', 100)}${found('clay', 200)}${found('iron', 300)}${found('crop', 400)}</div>
+        <div>${found('building_small tribe3 type23', 150)}${found('carry half', 400)}</div>
+      </td></tr></tbody></table>
+    </div>
+    <div class="role defender">
+      <div class="troopHeadline"><a class="village" href="/map?d=${field(x, y)}">Other Village</a></div>
+      ${troopRows([40, 0], [0, 0])}
+    </div>
+  </div>
+</div>`
 
 test('a member pastes their rally point: their villages are read and their troops count on the call', async ({
   context,
@@ -194,6 +233,62 @@ test('a pasted page the parsers cannot read is reported to the owner, by its kin
       { parser: 'outgoingReinforcements', page: '/build.buildRallyPoint', error: 'malformed capture', count: 1 },
       { parser: 'ownPlayer', page: '/build.buildRallyPoint', error: 'Error', count: 1 },
     ])
+  } finally {
+    if (gameworld) await user.db.query('delete from parser_failures where gameworld = $1', [gameworld])
+    await user.remove()
+  }
+})
+
+test('a member pastes a scout report: it answers the scouting request for the village it is about', async ({
+  context,
+  page,
+}) => {
+  const user = await createSignedInUser()
+  let gameworld: string | undefined
+  try {
+    const { host, worldId, groupId } = await user.joinGroup(context)
+    gameworld = host
+    await user.db.query(
+      `insert into map_villages (gameworld_id, x, y, name, travian_player_id, player_name, population)
+       values ($1, 0, 0, 'Sample Village', 7, 'Sample Player', 50), ($1, 3, 4, 'Other Village', 8, 'Another Player', 80)`,
+      [worldId],
+    )
+    await user.db.query(
+      `insert into scout_requests (group_id, target_x, target_y, requested_by_user_id)
+       values ($1, 3, 4, $2)`,
+      [groupId, user.id],
+    )
+    await user.signIn(context)
+    await page.goto(WEB_URL)
+    await expect(page.getByRole('listitem').filter({ hasText: 'Other Village (3|4)' })).toBeVisible()
+
+    await copyAndPaste(context, page, gamePage(OWN_VILLAGE, scoutReport(40, 40), 'reports'))
+    await expect(page.getByRole('status')).toHaveText(
+      'Read Sample Player: 1 village. Nobody has asked for that village to be scouted, so the scout report was not sent on.',
+    )
+
+    // The made-up group has no channel in Discord, so the report has nowhere to be
+    // posted, and the request it would answer stays open.
+    await copyAndPaste(context, page, gamePage(OWN_VILLAGE, scoutReport(3, 4), 'reports'))
+    await expect(page.getByRole('status')).toHaveText(
+      'Read Sample Player: 1 village. The scout report could not be posted in Discord. Paste it again in a while.',
+    )
+    await expect(page.getByRole('listitem').filter({ hasText: 'Other Village (3|4)' })).toBeVisible()
+
+    // A report the parser cannot read is said to be unread, and the rest of the page is still read.
+    await copyAndPaste(
+      context,
+      page,
+      gamePage(OWN_VILLAGE, scoutReport(3, 4).replace('03.02.26, 14:05:09', ''), 'reports'),
+    )
+    await expect(page.getByRole('status')).toHaveText(
+      'Read Sample Player: 1 village. The scout report on the page could not be read, and the problem was reported.',
+    )
+    const reported = await user.db.query(
+      'select parser, page from parser_failures where gameworld = $1',
+      [host],
+    )
+    expect(reported.rows).toEqual([{ parser: 'scoutReport', page: '/reports' }])
   } finally {
     if (gameworld) await user.db.query('delete from parser_failures where gameworld = $1', [gameworld])
     await user.remove()

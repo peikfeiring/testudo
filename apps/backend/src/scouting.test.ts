@@ -1,4 +1,4 @@
-import type { ScoutRequest } from '@testudo/protocol'
+import type { IngestResult, ScoutRequest } from '@testudo/protocol'
 import { eq } from 'drizzle-orm'
 import { afterAll, beforeAll, beforeEach, expect, test, vi } from 'vitest'
 import { app } from './app.ts'
@@ -9,8 +9,11 @@ import { signIn } from './test/sign-in.ts'
 const run = crypto.randomUUID().slice(0, 8)
 const GUILD = `guild-${run}`
 
+const discord = vi.hoisted(() => ({ sendScoutReport: vi.fn() }))
+
 // A made-up Discord server: everyone but the outsider is in it.
 vi.mock('./discord.ts', () => ({
+  ...discord,
   guildMember: async (guildId: string, userId: string) =>
     guildId !== GUILD || userId.startsWith('outsider') ? null : { canManage: false },
 }))
@@ -40,6 +43,31 @@ const open = async (user: { id: string }) =>
     .requests
 const errorOf = async (res: Response) => ((await res.json()) as { error: string }).error
 
+const REPORT = {
+  target: { x: 55, y: -66 },
+  at: '03.02.26, 14:05:09',
+  scouts: { sent: 12, lost: 2 },
+  troops: [
+    { unit: 'Phalanx', count: 1250, lost: 5 },
+    { unit: 'Hero', count: 1, lost: 0 },
+  ],
+  resources: { lumber: 1250, clay: 640, iron: 0, crop: 45000 },
+  cranny: 200,
+}
+// The scout pastes a page of their own account, which is on the map, with a report on it.
+const paste = (report: Record<string, unknown> = {}) =>
+  app.request('/api/ingest', {
+    method: 'POST',
+    headers: { cookie: sessions[scout.id]!, 'content-type': 'application/json' },
+    body: JSON.stringify({
+      gameworld: host,
+      ownPlayer: { name: 'Sigrun', villages: [{ id: 1, name: 'Home', x: 1, y: 1 }] },
+      scoutReport: { ...REPORT, ...report },
+    }),
+  })
+const pasted = async (report: Record<string, unknown> = {}) =>
+  ((await (await paste(report)).json()) as Extract<IngestResult, { synced: true }>).scoutReport
+
 beforeAll(async () => {
   for (const user of everyone) sessions[user.id] = await signIn(user)
   const [world] = await db.insert(gameworlds).values({ host, speed: 1 }).returning()
@@ -56,19 +84,32 @@ beforeAll(async () => {
     role: 'member',
     givenRole: 'def_leader',
   })
-  await db.insert(mapVillages).values({
-    gameworldId: world!.id,
-    x: 55,
-    y: -66,
-    name: 'Raven Rock',
-    travianPlayerId: 777,
-    playerName: 'Ulf',
-    population: 300,
-  })
+  await db.insert(mapVillages).values([
+    {
+      gameworldId: world!.id,
+      x: 55,
+      y: -66,
+      name: 'Raven Rock',
+      travianPlayerId: 777,
+      playerName: 'Ulf',
+      population: 300,
+    },
+    {
+      gameworldId: world!.id,
+      x: 1,
+      y: 1,
+      name: 'Home',
+      travianPlayerId: 555,
+      playerName: 'Sigrun',
+      population: 100,
+    },
+  ])
 })
 
 beforeEach(async () => {
+  discord.sendScoutReport.mockReset().mockResolvedValue('message-1')
   await db.delete(scoutRequests).where(eq(scoutRequests.groupId, groupId))
+  await db.update(groups).set({ scoutChannelId: null }).where(eq(groups.id, groupId))
 })
 
 afterAll(async () => {
@@ -178,4 +219,118 @@ test('somebody outside the group can neither see, ask, scout nor cancel', async 
 test('nobody is told anything without signing in', async () => {
   const res = await app.request(`/api/scouting?group=${groupId}`)
   expect(res.status).toBe(401)
+})
+
+test('a pasted scout report on a village somebody asked about is posted in Discord for them, and closes the request', async () => {
+  await ask(asker, { note: 'before tonight' })
+
+  expect(await pasted()).toBe('posted')
+
+  expect(discord.sendScoutReport).toHaveBeenCalledExactlyOnceWith(
+    'c',
+    {
+      embeds: [
+        expect.objectContaining({
+          title: 'Scouted: Raven Rock (55|-66)',
+          description: [
+            'Village of Ulf',
+            '**Troops:** 1,250 Phalanx (5 lost), 1 Hero',
+            '**Resources:** 1,250 lumber, 640 clay, 0 iron, 45,000 crop',
+            '**Cranny:** hides 200 of each',
+            '**Scouts:** 12 sent, 2 lost',
+            '> before tonight',
+          ].join('\n'),
+          footer: { text: 'Scouted by scout. Their report is dated 03.02.26, 14:05:09' },
+        }),
+      ],
+    },
+    // Whoever asked is the one to mention, and not whoever said they would scout it.
+    asker.id,
+  )
+  expect(await open(asker)).toEqual([])
+})
+
+test('an empty village is said to have no troops', async () => {
+  await ask(asker)
+  await pasted({ troops: [] })
+  const [, message] = discord.sendScoutReport.mock.calls[0]!
+  expect(message.embeds[0].description).toContain('**Troops:** none')
+})
+
+test('the report goes to the scouting channel once an admin has picked one', async () => {
+  await db.update(groups).set({ scoutChannelId: 'scouts' }).where(eq(groups.id, groupId))
+  await ask(asker)
+
+  await pasted()
+  expect(discord.sendScoutReport.mock.calls[0]![0]).toBe('scouts')
+})
+
+test('a report on a village nobody asked about is posted nowhere', async () => {
+  await ask(asker)
+
+  expect(await pasted({ target: { x: 9, y: 9 } })).toBe('not_asked')
+  expect(discord.sendScoutReport).not.toHaveBeenCalled()
+  expect(await open(asker)).toHaveLength(1)
+})
+
+test('a report pasted a second time is not posted again', async () => {
+  await ask(asker)
+  await pasted()
+
+  expect(await pasted()).toBe('not_asked')
+  expect(discord.sendScoutReport).toHaveBeenCalledOnce()
+})
+
+test('while Discord cannot be reached the request stays open, and the report can be pasted again', async () => {
+  const logged = vi.spyOn(console, 'error').mockImplementation(() => {})
+  await ask(asker)
+
+  // No bot is running.
+  discord.sendScoutReport.mockResolvedValueOnce(null)
+  expect(await pasted()).toBe('not_posted')
+  discord.sendScoutReport.mockRejectedValueOnce(new Error('Missing Access'))
+  expect(await pasted()).toBe('not_posted')
+  expect(await open(asker)).toHaveLength(1)
+
+  expect(await pasted()).toBe('posted')
+  expect(await open(asker)).toEqual([])
+  logged.mockRestore()
+})
+
+test('a page without a scout report says nothing about one', async () => {
+  await ask(asker)
+  const res = await app.request('/api/ingest', {
+    method: 'POST',
+    headers: { cookie: sessions[scout.id]!, 'content-type': 'application/json' },
+    body: JSON.stringify({
+      gameworld: host,
+      ownPlayer: { name: 'Sigrun', villages: [{ id: 1, name: 'Home', x: 1, y: 1 }] },
+    }),
+  })
+  expect(await res.json()).toEqual({ synced: true, group: 'Shield', account: 'Sigrun' })
+  expect(discord.sendScoutReport).not.toHaveBeenCalled()
+})
+
+test('a scout report that cannot be right is refused, and its parser named', async () => {
+  await ask(asker)
+  for (const wrong of [
+    { target: { x: 55 } },
+    { target: { x: 401, y: 0 } },
+    { at: '' },
+    { at: '<@everyone> 09:17' },
+    { scouts: { sent: 0, lost: 0 } },
+    { scouts: { sent: 2, lost: 3 } },
+    { troops: [{ unit: '', count: 1, lost: 0 }] },
+    { troops: [{ unit: 'Phalanx', count: 0, lost: 0 }] },
+    { troops: 'many' },
+    { resources: { lumber: 1, clay: 2, iron: 3 } },
+    { resources: { lumber: 1, clay: 2, iron: 3, crop: -4 } },
+    { cranny: 1.5 },
+  ]) {
+    const res = await paste(wrong)
+    expect(res.status).toBe(400)
+    expect(await res.json()).toEqual({ error: 'malformed capture', parser: 'scoutReport' })
+  }
+  expect(discord.sendScoutReport).not.toHaveBeenCalled()
+  expect(await open(asker)).toHaveLength(1)
 })

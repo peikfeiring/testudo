@@ -144,7 +144,7 @@ Owner tasks:
 
 - [ ] Get a domain for Testudo and add it as a redirect in the Discord developer portal. The temporary address is blocked by at least one internet provider's DNS.
 - [x] Keep Travian support's written answers on file. They are quoted under Hard constraints.
-- [ ] Paste real game pages from Chrome and from Firefox and see that they are read. The parsers are tested on what Chromium copies from a saved page, not on a copy made in the live game.
+- [ ] Paste real game pages from Chrome and from Firefox and see that they are read. Chrome: done on 2026-12-11 with a rally point from the live game, whose villages and reinforcement were read and whose arrival time matched the game's. Firefox, and a scout report from the live game, are not tried yet.
 
 Agent tasks:
 

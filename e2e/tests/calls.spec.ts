@@ -7,7 +7,7 @@ test('a member calls for defense for their own village, logs the troops they sen
 }) => {
   const user = await createSignedInUser()
   try {
-    const { worldId, groupId } = await user.joinGroup(context)
+    const { host, worldId, groupId } = await user.joinGroup(context)
     await user.db.query(
       `insert into map_villages (gameworld_id, x, y, name, travian_player_id, player_name, population)
        values ($1, 12, -34, 'Sample Village', 7, 'Sample Player', 50)`,
@@ -30,7 +30,7 @@ test('a member calls for defense for their own village, logs the troops they sen
 
     await page.goto(WEB_URL)
     await expect(page.getByRole('heading', { name: 'Sample Group' })).toBeVisible()
-    await expect(page.getByLabel('Group')).toHaveValue(String(groupId))
+    await expect(page.getByRole('banner')).toContainText(`Sample Group · ${host}`)
     await expect(page.getByText('No village is calling for defense right now.')).toBeVisible()
     await page.getByRole('link', { name: 'Call for defense' }).click()
 

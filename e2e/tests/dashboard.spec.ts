@@ -114,6 +114,23 @@ test('a member sees the villages under attack and calls for defense for one of t
               ($1, $3, 4, 'Old Village', 30, 30, true, now() - interval '25 hours')`,
       [groupId, mine, theirs],
     )
+    // A village whose rally point showed one attack, which has landed. A page marked
+    // the village after that reading and before the landing.
+    await user.db.query(
+      `insert into villages
+         (group_id, account_id, travian_village_id, name, x, y, under_attack, attacks_read_at, attack_list_read_at)
+       values ($1, $2, 5, 'Hit Village', 40, 40, true, now() - interval '9 minutes', now() - interval '10 minutes')`,
+      [groupId, theirs],
+    )
+    await user.db.query(
+      `with landed as (
+         insert into def_calls (group_id, target_x, target_y, landing_at, status)
+         values ($1, 40, 40, now() - interval '8 minutes', 'landed') returning id
+       )
+       insert into incoming_attacks (group_id, def_call_id, target_x, target_y, origin_x, origin_y, landing_at, wave)
+       select $1, id, 40, 40, 9, 9, now() - interval '8 minutes', 0 from landed`,
+      [groupId],
+    )
     await user.signIn(context)
 
     await page.goto(WEB_URL)
@@ -121,11 +138,14 @@ test('a member sees the villages under attack and calls for defense for one of t
       .locator('section')
       .filter({ has: page.getByRole('heading', { name: 'Villages under attack' }) })
       .getByRole('listitem')
-    await expect(attacked).toHaveCount(2)
+    await expect(attacked).toHaveCount(3)
     await expect(attacked.nth(0)).toContainText('Second Village (2|2)')
     await expect(attacked.nth(0)).toContainText('Under attack')
     await expect(attacked.nth(1)).toContainText('Far Village (20|20)')
     await expect(attacked.nth(1)).toContainText('Another Player, read 5 min ago')
+    await expect(attacked.nth(2)).toContainText('Hit Village (40|40)')
+    await expect(attacked.nth(2)).toContainText('Seen attacks landed')
+    await expect(attacked.nth(2)).not.toContainText('Under attack')
 
     await attacked.nth(1).getByRole('link', { name: 'Call for defense' }).click()
     await expect(page.getByLabel('x coordinate', { exact: true })).toHaveValue('20')

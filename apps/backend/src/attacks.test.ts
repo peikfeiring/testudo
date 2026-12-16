@@ -13,6 +13,7 @@ import {
   memberships,
   reinforcements,
   users,
+  villages,
 } from './db/schema.ts'
 import { signIn } from './test/sign-in.ts'
 
@@ -170,6 +171,26 @@ test('the same attacks pasted again make no second draft, and a new attack joins
       attacks: [{ ...unknown }, { ...raven }],
     },
   ])
+})
+
+test('a village keeps when its attacks were last read, apart from when its mark was', async () => {
+  const read = async () => {
+    const [village] = (await db.select().from(villages).where(eq(villages.groupId, groupId))).filter(
+      (row) => row.x === hold.x && row.y === hold.y,
+    )
+    return { mark: village!.attacksReadAt!, list: village!.attackListReadAt }
+  }
+  await db.update(villages).set({ attackListReadAt: null }).where(eq(villages.groupId, groupId))
+
+  await paste(attacked, [attack(raven, inSeconds(1800))])
+  const first = await read()
+  expect(first.list).toEqual(first.mark)
+
+  // Any other page marks the village and lists none of its attacks.
+  await paste(attacked, [])
+  const second = await read()
+  expect(second.list).toEqual(first.list)
+  expect(second.mark.getTime()).toBeGreaterThan(first.mark.getTime())
 })
 
 test('attacks that cannot be right are refused by the name of their parser', async () => {

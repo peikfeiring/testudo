@@ -216,8 +216,8 @@ test('every member is told which villages are under attack, how fresh that is, a
     .values({ groupId, targetX: 52, targetY: 50, landingAt: minutesAgo(90), status: 'landed' })
 
   const expected = [
-    { village: 'Besieged', x: 52, y: 50, account: 'Gunnar', readAt: expect.any(String), callId: null },
-    { village: 'Raided', x: 51, y: 50, account: 'Gunnar', readAt: expect.any(String), callId: call!.id },
+    { village: 'Besieged', x: 52, y: 50, account: 'Gunnar', readAt: expect.any(String), callId: null, landed: false },
+    { village: 'Raided', x: 51, y: 50, account: 'Gunnar', readAt: expect.any(String), callId: call!.id, landed: false },
   ]
   expect((await read()).underAttack).toEqual(expected)
   expect((await read(other)).underAttack).toEqual(expected)
@@ -227,19 +227,23 @@ test('every member is told which villages are under attack, how fresh that is, a
   await db.delete(accounts).where(eq(accounts.id, account!.id))
 })
 
-test('a village is under attack no longer once the attacks its rally point showed have landed, unless a page has marked it since', async () => {
+test('a village whose seen attacks have landed leaves the list, or stays as unsure when a page marked it in between', async () => {
   const minutesAgo = (minutes: number) => new Date(Date.now() - minutes * 60 * 1000)
   const [account] = await db
     .insert(accounts)
     .values({ groupId, travianPlayerId: 778, name: 'Gunnar' })
     .returning()
-  // Each village with when its mark was read and when the attacks seen on it land.
-  const attacked: [string, Date, Date[]][] = [
-    ['All landed', minutesAgo(10), [minutesAgo(5), minutesAgo(2)]],
-    ['One to come', minutesAgo(10), [minutesAgo(2), minutesAgo(-20)]],
-    ['Marked since', minutesAgo(1), [minutesAgo(5)]],
+  // Each village with when its rally point's attacks were read, when its mark was
+  // last read, and when those attacks land.
+  const listRead = minutesAgo(10)
+  const attacked: [string, Date, Date, Date[]][] = [
+    ['All landed', listRead, listRead, [minutesAgo(5), minutesAgo(2)]],
+    ['One to come', listRead, listRead, [minutesAgo(2), minutesAgo(-20)]],
+    // More may have been sent between the two readings, and nothing here tells.
+    ['Marked in between', listRead, minutesAgo(6), [minutesAgo(5)]],
+    ['Marked since', listRead, minutesAgo(1), [minutesAgo(5)]],
   ]
-  for (const [index, [name, attacksReadAt, landings]] of attacked.entries()) {
+  for (const [index, [name, attackListReadAt, attacksReadAt, landings]] of attacked.entries()) {
     const at = { x: 60 + index, y: 60 }
     await db.insert(villages).values({
       groupId,
@@ -249,6 +253,7 @@ test('a village is under attack no longer once the attacks its rally point showe
       ...at,
       underAttack: true,
       attacksReadAt,
+      attackListReadAt,
     })
     const [call] = await db
       .insert(defCalls)
@@ -268,9 +273,12 @@ test('a village is under attack no longer once the attacks its rally point showe
     )
   }
 
-  expect((await read(other)).underAttack.map((row) => row.village)).toEqual([
-    'Marked since',
-    'One to come',
+  expect(
+    (await read(other)).underAttack.map(({ village, landed }) => ({ village, landed })),
+  ).toEqual([
+    { village: 'Marked since', landed: false },
+    { village: 'Marked in between', landed: true },
+    { village: 'One to come', landed: false },
   ])
 
   await db.delete(incomingAttacks).where(eq(incomingAttacks.groupId, groupId))

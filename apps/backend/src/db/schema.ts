@@ -211,10 +211,11 @@ export const villages = pgTable(
     name: text().notNull(),
     x: smallint().notNull(),
     y: smallint().notNull(),
-    // How many attacks were on their way to the village when a pasted page last
-    // said, and when that was. An attack that has landed stays counted until
-    // the player next sends a page, so the count means nothing without its age.
-    incomingAttacks: smallint().notNull().default(0),
+    // Whether the village list on the last pasted page marked the village as under
+    // attack, and when that page was pasted. The list says that attacks are on
+    // their way and not how many. An attack that has landed stays marked until the
+    // player next pastes a page, so the mark means nothing without its age.
+    underAttack: boolean().notNull().default(false),
     attacksReadAt: instant(),
   },
   (t) => [unique().on(t.accountId, t.travianVillageId)],

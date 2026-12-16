@@ -1,0 +1,1 @@
+ALTER TABLE "villages" ADD COLUMN "under_attack" boolean DEFAULT false NOT NULL;

@@ -148,7 +148,6 @@ export type GroupStatus = {
     x: number
     y: number
     account: string
-    attacks: number
     readAt: string
     callId: number | null
   }[]

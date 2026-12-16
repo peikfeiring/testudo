@@ -198,7 +198,7 @@ export function Dashboard({
                     {attacked.account}, read {span(Date.now() - Date.parse(attacked.readAt))} ago
                   </span>
                   <span className="tag" data-alarm="true">
-                    {plural(attacked.attacks, 'attack')}
+                    Under attack
                   </span>
                   {attacked.callId === null ? (
                     <Link

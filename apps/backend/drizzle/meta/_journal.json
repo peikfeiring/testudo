@@ -176,6 +176,20 @@
       "when": 1797407256885,
       "tag": "0024_map_player_days",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1797411609754,
+      "tag": "0025_village_under_attack",
+      "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1797411610192,
+      "tag": "0026_no_attack_count",
+      "breakpoints": true
     }
   ]
 }

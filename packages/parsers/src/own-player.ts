@@ -2,10 +2,9 @@ import { whole } from './page.ts'
 
 export type OwnPlayer = {
   name: string
-  // incomingAttacks is the number of attacks on their way to the village. Nothing
-  // reads it from a page yet: no saved page shows how the village list marks an
-  // attack.
-  villages: { id: number; name: string; x: number; y: number; incomingAttacks?: number }[]
+  // underAttack is whether the village list marks the village as having attacks on
+  // their way. The list does not say how many.
+  villages: { id: number; name: string; x: number; y: number; underAttack: boolean }[]
 }
 
 // Every game page names the account being played in its sidebar, which for a sitter
@@ -24,6 +23,7 @@ export function parseOwnPlayer(document: Document): OwnPlayer | null {
       name: entry.querySelector('.name')!.textContent!.trim(),
       x: whole(entry.querySelector('.coordinateX')?.textContent),
       y: whole(entry.querySelector('.coordinateY')?.textContent),
+      underAttack: entry.classList.contains('attack'),
     })),
   }
 }

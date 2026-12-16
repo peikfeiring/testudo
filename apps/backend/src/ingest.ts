@@ -23,7 +23,6 @@ import { arrivalTime, upkeepOf } from './units.ts'
 
 const MAX_VILLAGES = 500
 const MAX_NAME = 100
-const MAX_ATTACKS = 10_000
 const MAX_REINFORCEMENTS = 200
 const MAX_COORDINATE = 400
 const MAX_ARRIVES_IN_SECONDS = 30 * 24 * 60 * 60
@@ -46,8 +45,8 @@ function isOwnPlayer(own: Partial<Capture['ownPlayer']> | undefined) {
   for (const village of own.villages) {
     if (!isInt(village?.id) || !isInt(village.x) || !isInt(village.y)) return false
     if (typeof village.name !== 'string' || village.name.length > MAX_NAME) return false
-    const attacks = village.incomingAttacks
-    if (attacks !== undefined && !isAmong(attacks, 0, MAX_ATTACKS)) return false
+    // A web UI from before the village list's mark was read does not send it.
+    if (village.underAttack !== undefined && typeof village.underAttack !== 'boolean') return false
   }
   return true
 }
@@ -242,12 +241,12 @@ export const ingest = new Hono()
       ),
     )
     for (const village of ownPlayer.villages) {
-      const { name, x, y, incomingAttacks } = village
-      // A page that gives no attack count must not wipe one already stored.
+      const { name, x, y, underAttack } = village
+      // A page that does not say must not wipe what an earlier one said.
       const read =
-        incomingAttacks === undefined
+        underAttack === undefined
           ? { name, x, y }
-          : { name, x, y, incomingAttacks, attacksReadAt: new Date() }
+          : { name, x, y, underAttack, attacksReadAt: new Date() }
       await tx
         .insert(villages)
         .values({ groupId: group.id, accountId, travianVillageId: village.id, ...read })

@@ -143,7 +143,6 @@ export const groupRoutes = new Hono<{ Variables: { user: SessionUser } }>()
           x: villages.x,
           y: villages.y,
           account: accounts.name,
-          attacks: villages.incomingAttacks,
           readAt: villages.attacksReadAt,
           callId: defCalls.id,
         })
@@ -161,7 +160,7 @@ export const groupRoutes = new Hono<{ Variables: { user: SessionUser } }>()
         .where(
           and(
             eq(villages.groupId, group.id),
-            gt(villages.incomingAttacks, 0),
+            eq(villages.underAttack, true),
             gt(villages.attacksReadAt, new Date(Date.now() - ATTACKS_FRESH_MS)),
           ),
         )

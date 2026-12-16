@@ -23,7 +23,7 @@ export function Privacy() {
           <ul>
             <li>
               The name of your account and your villages: their names, their coordinates and, when
-              the page shows it, how many attacks are on their way to each.
+              the page shows it, whether attacks are on their way to each.
             </li>
             <li>
               From the rally point, the reinforcements you have on their way: from where, to where,

@@ -326,7 +326,7 @@ Built on 2026-12-16. Every map import keeps one row for each player on the map, 
 
 - The first night kept is the map that was stored when this was deployed.
 - A night takes about 0.8 MB for a gameworld of 7,500 players, so about 300 MB for a year of one gameworld. It is deleted with the gameworld.
-- The import runs when the stored map is a day old and is looked at once an hour, so it drifts later by up to an hour a day. About every three or four weeks a day has no import and so no night. Fix the import to a set hour before a chart is drawn from this.
+- The map is imported once a day, from 05:00 UTC, so that every day has one night. Until 2026-12-16 it was imported when the stored map was a day old, which slipped an hour later each day and left a day without an import about every 24 days. Travian does not say at what hour it publishes the map. If that is later than 05:00 UTC, every night kept is the map of the day before.
 - The inactive finder still works from what is kept of each player in one row, and not from these nights.
 
 Left to Gettertools on purpose:

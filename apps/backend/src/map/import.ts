@@ -10,7 +10,10 @@ import {
 } from '../db/schema.ts'
 import { parseMapSql, type MapVillage } from './parse.ts'
 
-const DAY_MS = 24 * 60 * 60 * 1000
+// The hour of the day, in UTC, from which a day's map is fetched. Travian says it
+// publishes the map each night and not when: this is morning in Europe, where the
+// gameworlds in use are. One hour for every day gives one import to each day.
+const IMPORT_HOUR_UTC = 5
 const INSERT_BATCH = 1000
 
 type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0]
@@ -155,13 +158,17 @@ export async function importMap(gameworld: { id: number; host: string }) {
   return villages.length
 }
 
+// Imports the gameworlds that have not been imported since the day's import fell
+// due, and those never imported. It is called every hour, and one that fails is
+// tried again on the next call.
 export async function importStaleMaps() {
+  const due = new Date()
+  due.setUTCHours(IMPORT_HOUR_UTC, 0, 0, 0)
+  if (due.getTime() > Date.now()) due.setUTCDate(due.getUTCDate() - 1)
   const stale = await db
     .select({ id: gameworlds.id, host: gameworlds.host })
     .from(gameworlds)
-    .where(
-      or(isNull(gameworlds.mapImportedAt), lt(gameworlds.mapImportedAt, new Date(Date.now() - DAY_MS))),
-    )
+    .where(or(isNull(gameworlds.mapImportedAt), lt(gameworlds.mapImportedAt, due)))
   for (const gameworld of stale) {
     try {
       const count = await importMap(gameworld)

@@ -64,7 +64,8 @@ Every record belongs to a group, and a group belongs to one gameworld. That sing
 | --- | --- | --- |
 | Gameworld | Server address, speed, start date | One per Travian server |
 | Map village | Coordinates, name, owner, alliance, population | Imported from the gameworld's public map export. Verify the export's address and format in phase 0 |
-| Map player | A player's population over all their villages, and when it last grew | The one thing kept from night to night, as each import replaces the map whole |
+| Map player | A player's population over all their villages, and when it last grew | What the inactive finder works from, as each import replaces the map whole |
+| Map player day | A player's population, village count and alliance on one night | The map's past, kept for as long as the gameworld. An alliance's night is the sum of its players' |
 | User | Discord identity | No passwords stored |
 | Group | An alliance on one gameworld, its Discord server and channel settings | The tenant boundary |
 | Membership | User in a group, with a role: member, def leader or admin | Admin comes from Manage Server in Discord, or is given by hand like def leader |
@@ -319,7 +320,14 @@ The order, and why:
 
 One small task stands beside the phases:
 
-- [ ] Keep each night's population of every player and alliance. History starts only when this is built, as it did for the inactive finder, so it is worth storing before anything shows it.
+- [x] Keep each night's population of every player and alliance. History starts only when this is built, as it did for the inactive finder, so it is worth storing before anything shows it.
+
+Built on 2026-12-16. Every map import keeps one row for each player on the map, under the day of the import: their population over all villages, how many villages, and their alliance by id and tag. An alliance's night is the sum of its players' rows, so nothing is kept of alliances apart. The nights of a player who is gone from the map stay. Nothing shows the history yet.
+
+- The first night kept is the map that was stored when this was deployed.
+- A night takes about 0.8 MB for a gameworld of 7,500 players, so about 300 MB for a year of one gameworld. It is deleted with the gameworld.
+- The import runs when the stored map is a day old and is looked at once an hour, so it drifts later by up to an hour a day. About every three or four weeks a day has no import and so no night. Fix the import to a set hour before a chart is drawn from this.
+- The inactive finder still works from what is kept of each player in one row, and not from these nights.
 
 Left to Gettertools on purpose:
 

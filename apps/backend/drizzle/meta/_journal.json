@@ -169,6 +169,13 @@
       "when": 1797406730151,
       "tag": "0023_scout_kind",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1797407256885,
+      "tag": "0024_map_player_days",
+      "breakpoints": true
     }
   ]
 }

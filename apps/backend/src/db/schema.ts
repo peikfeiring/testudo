@@ -50,9 +50,9 @@ export const mapVillages = pgTable(
   (t) => [primaryKey({ columns: [t.gameworldId, t.x, t.y] })],
 )
 
-// The one thing kept of a player from night to night: when they last grew. The map
-// itself is replaced whole by every import. A player who is building grows, so one
-// whose population has stood still or shrunk for days is taken to be inactive.
+// When a player last grew, which the inactive finder works from. A player who is
+// building grows, so one whose population has stood still or shrunk for days is
+// taken to be inactive.
 export const mapPlayers = pgTable(
   'map_players',
   {
@@ -68,6 +68,28 @@ export const mapPlayers = pgTable(
     firstSeenAt: instant().notNull().defaultNow(),
   },
   (t) => [primaryKey({ columns: [t.gameworldId, t.travianPlayerId] })],
+)
+
+// What every player on the map had on one night, kept for as long as the gameworld
+// is. The map itself is replaced whole by every import, so this is where its past
+// is. An alliance's night is the sum of its players' rows.
+export const mapPlayerDays = pgTable(
+  'map_player_days',
+  {
+    gameworldId: ref()
+      .notNull()
+      .references(() => gameworlds.id, { onDelete: 'cascade' }),
+    travianPlayerId: integer().notNull(),
+    // The day of the import, in UTC.
+    day: date().notNull(),
+    // The tag is kept beside the id because an alliance that has disbanded is on no
+    // later map to look its tag up on.
+    travianAllianceId: integer(),
+    allianceTag: text(),
+    population: integer().notNull(),
+    villages: smallint().notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.gameworldId, t.travianPlayerId, t.day] })],
 )
 
 export const users = pgTable('users', {

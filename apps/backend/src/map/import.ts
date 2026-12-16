@@ -4,6 +4,7 @@ import {
   allianceDepartures,
   gameworlds,
   groups,
+  mapPlayerDays,
   mapPlayers,
   mapVillages,
 } from '../db/schema.ts'
@@ -110,6 +111,24 @@ async function notePopulations(tx: Transaction, gameworldId: number) {
       )`)
 }
 
+// Keeps the night: what every player on the map just stored has, under the day of
+// the import. A second import on the same day takes the place of the first.
+async function keepNight(tx: Transaction, gameworldId: number) {
+  const today = sql`(now() at time zone 'utc')::date`
+  await tx
+    .delete(mapPlayerDays)
+    .where(and(eq(mapPlayerDays.gameworldId, gameworldId), eq(mapPlayerDays.day, today)))
+  // All of a player's villages are in the player's alliance, so any one tells it.
+  await tx.execute(sql`
+    insert into ${mapPlayerDays}
+      (gameworld_id, travian_player_id, day, travian_alliance_id, alliance_tag, population, villages)
+    select gameworld_id, travian_player_id, ${today}, max(travian_alliance_id), max(alliance_tag),
+      sum(population), count(*)
+    from ${mapVillages}
+    where gameworld_id = ${gameworldId}
+    group by gameworld_id, travian_player_id`)
+}
+
 export async function importMap(gameworld: { id: number; host: string }) {
   const res = await fetch(`https://${gameworld.host}/map.sql`)
   if (!res.ok) throw new Error(`map export of ${gameworld.host} answered ${res.status}`)
@@ -127,6 +146,7 @@ export async function importMap(gameworld: { id: number; host: string }) {
     }
     await noteDepartures(tx, gameworld.id, before, villages)
     await notePopulations(tx, gameworld.id)
+    await keepNight(tx, gameworld.id)
     await tx
       .update(gameworlds)
       .set({ mapImportedAt: new Date() })

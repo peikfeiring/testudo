@@ -7,8 +7,8 @@ import { copyAndPaste, createSignedInUser, WEB_URL } from './harness.ts'
 // The field of the map at these coordinates, as the game's links name it.
 const field = (x: number, y: number) => (200 - y) * 401 + (x + 200) + 1
 
-const village = (id: number, name: string, x: number | string, y: number | string) => `
-<div class="listEntry village" data-did="${id}">
+const village = (id: number, name: string, x: number | string, y: number | string, marks = '') => `
+<div class="listEntry village ${marks}" data-did="${id}">
   <a href="#"><span class="name">${name}</span></a>
   <span class="coordinatesGrid"><span class="coordinateX">(${x}</span>|<span class="coordinateY">${y})</span></span>
 </div>`
@@ -43,6 +43,24 @@ const reinforcement = (fromX: number, fromY: number) => `
   </td></tr></tbody>
 </table>`
 const OWN_VILLAGE = village(1, 'Sample Village', 0, 0)
+// An attack from the village at (9|9) on the given village, half an hour away. The
+// game does not say which troops are coming.
+const attack = (onX: number, onY: number) => `
+<table class="troop_details inAttack">
+  <thead><tr>
+    <td class="role"><a href="/map?d=${field(9, 9)}">Raider Village</a></td>
+    <td class="troopHeadline"><a class="markAttack"><img class="markAttack markAttack0" alt=""></a><a href="/map?d=${field(onX, onY)}">Attack on a village</a></td>
+  </tr></thead>
+  <tbody class="units"><tr>
+    <th class="coords"><span class="coordinateX">(9</span>|<span class="coordinateY">9)</span></th>
+    <td class="uniticon"><img class="unit u11" alt=""></td>
+  </tr></tbody>
+  <tbody class="units last"><tr><th>Troops</th><td class="unit">?</td></tr></tbody>
+  <tbody class="infos"><tr><th>Arrival</th><td>
+    <div class="in">in <span class="timer" counting="down" value="1800">0:30:00</span> hrs.</div>
+    <div class="at"><span>at 12:07:30</span></div>
+  </td></tr></tbody>
+</table>`
 
 const troopRows = (counts: number[], dead: number[]) => `
 <table>
@@ -159,6 +177,98 @@ test('a member pastes their rally point: their villages are read and their troop
       page.getByText('The village list of Sample Player was last read 25 h ago.'),
     ).toBeVisible()
     expect(travianRequests).toEqual([])
+  } finally {
+    await user.remove()
+  }
+})
+
+test('a member pastes their rally point under attack: nobody is told until they say how much defense is needed', async ({
+  context,
+  page,
+}) => {
+  const user = await createSignedInUser()
+  try {
+    const { worldId, groupId } = await user.joinGroup(context)
+    await user.db.query(
+      `insert into map_villages (gameworld_id, x, y, name, travian_player_id, player_name, population)
+       values ($1, 0, 0, 'Sample Village', 7, 'Sample Player', 50), ($1, 5, 5, 'Second Village', 7, 'Sample Player', 50),
+              ($1, 9, 9, 'Raider Village', 9, 'Raider', 300)`,
+      [worldId],
+    )
+    await user.signIn(context)
+    await page.goto(WEB_URL)
+    const calls = () =>
+      user.db
+        .query('select status, upkeep_needed, discord_message_id from def_calls where group_id = $1 order by id', [groupId])
+        .then((result) => result.rows)
+    const pasteCard = page.locator('.card').filter({ has: page.getByLabel('Paste a game page') })
+    const activeCalls = page
+      .locator('section')
+      .filter({ has: page.getByRole('heading', { name: 'Active def calls' }) })
+      .getByRole('listitem')
+
+    const rallyPoint = gamePage(
+      village(1, 'Sample Village', 0, 0, 'attack') + village(2, 'Second Village', 5, 5),
+      attack(0, 0),
+    )
+    await copyAndPaste(context, page, rallyPoint)
+    await expect(page.getByRole('status')).toHaveText(
+      'Read Sample Player: 2 villages. 1 attack on the village is on the way. Nobody has called for defense yet.',
+    )
+    await expect(activeCalls).toHaveCount(1)
+    await expect(activeCalls).toContainText('Sample Village (0|0)')
+    await expect(activeCalls).toContainText('1 attack seen')
+    await expect(activeCalls).toContainText('Not called yet')
+    expect(await calls()).toEqual([{ status: 'draft', upkeep_needed: null, discord_message_id: null }])
+
+    // The same rally point again is the same attack.
+    await copyAndPaste(context, page, rallyPoint)
+    await expect(page.getByRole('status')).toContainText('Nobody has called for defense yet.')
+    expect(await calls()).toHaveLength(1)
+
+    await pasteCard.getByRole('link', { name: 'Call for defense' }).click()
+    await expect(page.getByRole('heading', { name: 'Sample Village' })).toBeVisible()
+    await expect(page.getByText('Nobody has called for defense here yet.')).toBeVisible()
+    await expect(page.getByText('Raider Village (9|9)')).toBeVisible()
+    await expect(page.getByText(/Raider, lands at/)).toBeVisible()
+    await page.getByLabel('Defense needed').fill('3000')
+    await page.getByLabel('Note').fill('Rams likely')
+    await page.getByRole('button', { name: 'Call for defense' }).click()
+    await expect(page.getByText('0 of 3,000 sent')).toBeVisible()
+    await expect(page.getByText(`Called by ${user.username}`)).toBeVisible()
+    await expect(page.getByText('Rams likely')).toBeVisible()
+    await expect(page.getByText('Raider Village (9|9)')).toBeVisible()
+    expect(await calls()).toMatchObject([{ status: 'open', upkeep_needed: 3000 }])
+
+    // The attacks on another village are fakes: its draft is dismissed and stays so.
+    await page.getByRole('link', { name: 'Dashboard' }).click()
+    const fakes = gamePage(
+      village(1, 'Sample Village', 0, 0, 'attack') + village(2, 'Second Village', 5, 5, 'attack'),
+      attack(5, 5),
+    )
+    await copyAndPaste(context, page, fakes)
+    await expect(page.getByRole('status')).toContainText('Nobody has called for defense yet.')
+    await page
+      .locator('section')
+      .filter({ has: page.getByRole('heading', { name: 'Villages under attack' }) })
+      .getByRole('listitem')
+      .filter({ hasText: 'Second Village (5|5)' })
+      .getByRole('link', { name: 'Call for defense' })
+      .click()
+    await expect(page.getByRole('heading', { name: 'Second Village' })).toBeVisible()
+    page.on('dialog', (dialog) => void dialog.accept())
+    await page.getByRole('button', { name: 'Dismiss' }).click()
+    await expect(page.getByText('Cancelled')).toBeVisible()
+    await expect(page.getByLabel('Defense needed')).toBeHidden()
+
+    await page.getByRole('link', { name: 'Dashboard' }).click()
+    await copyAndPaste(context, page, fakes)
+    await expect(page.getByRole('status')).toHaveText(
+      'Read Sample Player: 2 villages. 1 attack on the village is on the way.',
+    )
+    await expect(pasteCard.getByRole('link', { name: 'Call for defense' })).toBeHidden()
+    await expect(activeCalls).toHaveCount(1)
+    expect((await calls()).map((call) => call.status)).toEqual(['open', 'cancelled'])
   } finally {
     await user.remove()
   }

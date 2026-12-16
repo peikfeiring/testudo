@@ -19,6 +19,7 @@ const call = (changes: Partial<DefCall> = {}): DefCall => ({
   createdBy: 'bera',
   reinforcements: [],
   pledges: [],
+  attacks: [],
   ...changes,
 })
 const buttons = (message: ReturnType<typeof callMessage>) =>

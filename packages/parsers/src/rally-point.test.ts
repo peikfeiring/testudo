@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test } from 'vitest'
 import { parseOwnPlayer } from './own-player.ts'
-import { parseOutgoingReinforcements } from './rally-point.ts'
+import { parseIncomingAttacks, parseOutgoingReinforcements } from './rally-point.ts'
 
 const parse = (html: string) => new DOMParser().parseFromString(html, 'text/html')
 // The saved pages are not in the repository, so the test on them only runs where they exist.
@@ -19,6 +19,7 @@ const movement = ({
   home = field(12, -34),
   coordinates = ['(‭12‬', '‭−‭34‬‬)'],
   to = field(-7, 150),
+  mark = '',
   icons = ['u1', 'u2', 'u3', 'u4', 'u5', 'u6', 'u7', 'u8', 'u9', 'u10', 'uhero'],
   counts = ['1,250', '0', '0', '40', '0', '0', '0', '0', '0', '0', '1'],
   countdown = '8300',
@@ -27,7 +28,7 @@ const movement = ({
 <table class="troop_details ${kind}">
   <thead><tr>
     <td class="role"><a href="${site}/map?d=${home}">Hold</a></td>
-    <td colspan="11" class="troopHeadline"><a href="${site}/map?d=${to}">Reinforcement for Mill</a></td>
+    <td colspan="11" class="troopHeadline">${mark}<a href="${site}/map?d=${to}">Reinforcement for Mill</a></td>
   </tr></thead>
   <tbody class="units"><tr>
     <th class="coords">‭<span class="coordinates coordinatesWrapper"><span class="coordinateX">${coordinates[0]}</span><span class="coordinatePipe">|</span><span class="coordinateY">${coordinates[1]}</span></span>‬</th>
@@ -83,7 +84,7 @@ test('reads the corners of the map, a clock of twelve hours and links as a copie
 
 test('leaves every other movement alone', () => {
   const page = parse(
-    ['outRaid', 'outAttack', 'inSupply', 'inReturn', ''].map((kind) => movement({ kind })).join('') +
+    ['outRaid', 'outAttack', 'inSupply', 'inReturn', 'inAttack', 'inRaid', ''].map((kind) => movement({ kind })).join('') +
       movement({ countdown: '60' }) +
       movement({ countdown: '90' }),
   )
@@ -123,5 +124,74 @@ test.skipIf(!existsSync(samples))('reads the reinforcement on the saved page, an
 
   for (const other of ['dorf1', 'rally-point-incoming', 'rally-point-outgoing', 'rally-point-incoming-reinforcement']) {
     expect(parseOutgoingReinforcements(sample(other))).toEqual([])
+  }
+})
+
+// An attack as the rally point of the attacked village shows it: the attacker's
+// village first, a mark to colour before the link to the village it is going to,
+// and no word on the troops.
+const attack = (changed: Parameters<typeof movement>[0] = {}) =>
+  movement({
+    kind: 'inAttack',
+    home: field(-55, 60),
+    coordinates: ['(‭−‭55‬‬', '‭60‬)'],
+    to: field(12, -34),
+    mark: '<a class="markAttack"><img class="markAttack markAttack0" alt="Mark attack"></a>',
+    icons: ['u21', 'u22', 'u23', 'u24', 'u25', 'u26', 'u27', 'u28', 'u29', 'u30', 'uhero'],
+    counts: ['?', '?', '?', '?', '?', '?', '?', '?', '?', '?', '?'],
+    ...changed,
+  })
+
+test('reads the attacks and raids on their way to the village', () => {
+  const page = parse(
+    attack() + attack({ kind: 'inRaid', countdown: '45', at: ' at 9:00:44 am', site: 'https://ts1.x1.europe.travian.com' }),
+  )
+  expect(parseIncomingAttacks(page)).toEqual([
+    { origin: { x: -55, y: 60 }, target: { x: 12, y: -34 }, arrivesIn: 8300, arrivesPastHour: 18 * 60 + 27 },
+    { origin: { x: -55, y: 60 }, target: { x: 12, y: -34 }, arrivesIn: 45, arrivesPastHour: 44 },
+  ])
+})
+
+test('reads no attack from any other movement', () => {
+  const page = parse(
+    ['outRaid', 'outAttack', 'outSupply', 'inSupply', 'inReturn', ''].map((kind) => movement({ kind })).join(''),
+  )
+  expect(parseIncomingAttacks(page)).toEqual([])
+  expect(parseIncomingAttacks(parse('<p>Log in</p>'))).toEqual([])
+})
+
+test('fails loudly on an attack it does not understand', () => {
+  for (const changed of [
+    { home: field(-55, 60) + 401 },
+    { to: 0 },
+    { coordinates: ['(', ')'] },
+    { countdown: '' },
+    { at: ' tomorrow' },
+  ]) {
+    expect(() => parseIncomingAttacks(parse(attack(changed)))).toThrow()
+  }
+})
+
+test.skipIf(!existsSync(samples))('reads the attack on the saved page, and none on the others', () => {
+  const page = sample('clipboard-rally-point-incoming-attack')
+  const own = parseOwnPlayer(page)!.villages
+  const attacks = parseIncomingAttacks(page)
+  expect(attacks).toHaveLength(1)
+  const attacked = own.filter(({ x, y }) => x === attacks[0]!.target.x && y === attacks[0]!.target.y)
+  expect(attacked.map((village) => village.underAttack)).toEqual([true])
+  expect(own.map(({ x, y }) => ({ x, y }))).not.toContainEqual(attacks[0]!.origin)
+  expect(attacks[0]!.arrivesIn).toBeGreaterThan(0)
+  expect(attacks[0]!.arrivesPastHour).toBeLessThan(3600)
+  expect(parseOutgoingReinforcements(page)).toEqual([])
+
+  for (const other of [
+    'dorf1',
+    'rally-point-incoming',
+    'rally-point-outgoing',
+    'rally-point-incoming-reinforcement',
+    'rally-point-outgoing-reinforcement',
+    'clipboard-scout-report',
+  ]) {
+    expect(parseIncomingAttacks(sample(other))).toEqual([])
   }
 })

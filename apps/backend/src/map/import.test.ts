@@ -23,7 +23,19 @@ beforeAll(async () => {
   gameworld = row!
 })
 
-afterEach(() => vi.unstubAllGlobals())
+afterEach(() => {
+  vi.unstubAllGlobals()
+  vi.useRealTimers()
+})
+
+// The refresh is tried at moments of a year long past, so that it leaves alone the
+// gameworlds other tests have imported in the meantime.
+const itIs = (time: string) => vi.useFakeTimers({ toFake: ['Date'], now: new Date(time) })
+const lastImported = (time: string | null) =>
+  db
+    .update(gameworlds)
+    .set({ mapImportedAt: time === null ? null : new Date(time) })
+    .where(eq(gameworlds.id, gameworld.id))
 
 afterAll(async () => {
   await db.delete(gameworlds).where(eq(gameworlds.id, gameworld.id))
@@ -53,15 +65,41 @@ test('a broken, empty or failing export leaves the stored map alone', async () =
   expect(await importedNames()).toEqual(['B renamed', 'C'])
 })
 
-test('the refresh imports only gameworlds whose map is older than a day', async () => {
+test('the refresh imports a gameworld once a day, from five in the morning UTC', async () => {
+  await lastImported('2020-03-09T05:20:00Z')
   exportAnswers(village(5, 'Fresh'))
+  itIs('2020-03-10T04:59:00Z')
   await importStaleMaps()
   expect(await importedNames()).toEqual(['B renamed', 'C'])
 
-  await db
-    .update(gameworlds)
-    .set({ mapImportedAt: new Date(Date.now() - 25 * 60 * 60 * 1000) })
-    .where(eq(gameworlds.id, gameworld.id))
+  itIs('2020-03-10T05:00:00Z')
   await importStaleMaps()
   expect(await importedNames()).toEqual(['Fresh'])
+
+  exportAnswers(village(6, 'Again'))
+  itIs('2020-03-10T06:00:00Z')
+  await importStaleMaps()
+  itIs('2020-03-11T04:59:00Z')
+  await importStaleMaps()
+  expect(await importedNames()).toEqual(['Fresh'])
+
+  itIs('2020-03-11T05:00:00Z')
+  await importStaleMaps()
+  expect(await importedNames()).toEqual(['Again'])
+})
+
+test('an import that ran late does not make the next one late', async () => {
+  await lastImported('2020-03-09T08:40:00Z')
+  exportAnswers(village(7, 'On time'))
+  itIs('2020-03-10T05:00:00Z')
+  await importStaleMaps()
+  expect(await importedNames()).toEqual(['On time'])
+})
+
+test('a gameworld that has never been imported is imported at once', async () => {
+  await lastImported(null)
+  exportAnswers(village(8, 'First'))
+  itIs('2020-03-10T01:00:00Z')
+  await importStaleMaps()
+  expect(await importedNames()).toEqual(['First'])
 })

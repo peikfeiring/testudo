@@ -25,10 +25,33 @@ export type IncomingAttack = {
   arrivesPastHour: number
 }
 
-function unitName(icon: Element) {
+// The troops that belong to a village, wherever they are: at home, on their way
+// somewhere or back, or standing in another village.
+export type VillageTroops = {
+  // The village by the game's own number for it, as the village list has it.
+  villageId: number
+  units: Record<string, number>
+}
+
+export function unitName(icon: Element) {
   const name = [...icon.classList].find((token) => /^u(\d+|hero)$/.test(token))
   if (!name) throw new Error('a unit has no name')
   return name
+}
+
+// How many of each unit a table of troops lists, leaving out those it has none of.
+function unitsOf(table: Element) {
+  const icons = [...table.querySelectorAll('tbody.units img.unit')]
+  const counts = [...table.querySelectorAll('tbody.units.last td.unit')]
+  if (icons.length === 0 || icons.length !== counts.length) {
+    throw new Error('units and their counts do not line up')
+  }
+  const units: Record<string, number> = {}
+  icons.forEach((icon, position) => {
+    const count = whole(counts[position]?.textContent)
+    if (count > 0) units[unitName(icon)] = count
+  })
+  return units
 }
 
 // The village the troops of a movement come from. Where they go is only given as a
@@ -55,24 +78,11 @@ function arrivalOf(table: Element) {
 }
 
 function reinforcement(table: Element): SentReinforcement {
-  const origin = originOf(table)
-
-  const icons = [...table.querySelectorAll('tbody.units img.unit')]
-  const counts = [...table.querySelectorAll('tbody.units.last td.unit')]
-  if (icons.length === 0 || icons.length !== counts.length) {
-    throw new Error('units and their counts do not line up')
-  }
-  const units: Record<string, number> = {}
-  icons.forEach((icon, position) => {
-    const count = whole(counts[position]?.textContent)
-    if (count > 0) units[unitName(icon)] = count
-  })
-
   return {
-    origin,
+    origin: originOf(table),
     destination: fieldOf(table.querySelector('td.troopHeadline a')),
     ...arrivalOf(table),
-    units,
+    units: unitsOf(table),
   }
 }
 
@@ -93,3 +103,44 @@ export const parseIncomingAttacks = (document: Document): IncomingAttack[] =>
     target: fieldOf(table.querySelector('td.troopHeadline a[href]')),
     ...arrivalOf(table),
   }))
+
+// Returns the troops that belong to the village whose rally point this is, or null
+// where the page does not show all of them. The page has no such line. It lists the
+// village's own troops at home, every movement to and from the village, and the
+// village's troops standing elsewhere, and the troops of the village are those at
+// home, those it has sent out, those on their way back and those elsewhere.
+export function parseRallyPointTroops(document: Document): VillageTroops | null {
+  const overview = document.querySelector('#content.buildRallyPoint .rallyPointOverviewContainer')
+  // A filter that is on hides some of the troops.
+  if (!overview || overview.querySelector('.iconFilterActive')) return null
+  // Each heading says how many tables follow it. Fewer means that the list goes on
+  // somewhere this page does not show.
+  let listed = 0
+  for (const part of [...overview.children, null]) {
+    if (part?.matches('table.troop_details')) listed -= 1
+    if (part && !part.matches('h4')) continue
+    if (listed > 0) throw new Error('the list of troops is not whole')
+    listed = Number(/\((\d+)\)/.exec(part?.textContent ?? '')?.[1] ?? 0)
+  }
+
+  // Troops of others standing in the village can be sent back, the village's own cannot.
+  const tables = [...overview.querySelectorAll('table.troop_details')]
+  const atHome = tables.filter((table) => table.hasAttribute('data-did') && !table.querySelector('.sback'))
+  if (atHome.length !== 1) throw new Error('the troops at home are not as expected')
+  const home = atHome[0]!
+  const own = new Set([...home.querySelectorAll('tbody.units img.unit')].map(unitName))
+  const elsewhere = tables.filter(
+    (table) =>
+      [...table.classList].some((token) => token.startsWith('out') || token === 'inReturn') ||
+      (table.classList.length === 1 && !table.hasAttribute('data-did')),
+  )
+  const units: Record<string, number> = {}
+  for (const table of [home, ...elsewhere]) {
+    for (const [unit, count] of Object.entries(unitsOf(table))) {
+      if (!own.has(unit)) throw new Error('troops of another tribe among the own')
+      units[unit] = (units[unit] ?? 0) + count
+    }
+  }
+  return { villageId: whole(home.getAttribute('data-did')), units }
+}
+

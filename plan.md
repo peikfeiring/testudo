@@ -239,7 +239,7 @@ Status on 2026-12-16: built, and tried by the owner with a report of resources f
 Owner tasks:
 
 - [x] Save a scout report as the browser copies it.
-- [ ] Save a report of scouts who looked at defenses, and one of scouts who all died. Neither is read yet.
+- [ ] Save a report of scouts who looked at defenses. It is not read yet.
 
 Built:
 
@@ -263,6 +263,7 @@ Known limits:
 
 Out of scope:
 
+- A report of scouts who all died. It tells nothing about the village, so the request is not answered and there is no use in pasting it. Decided by the owner on 2026-12-16.
 - A map to pick the village from. Coordinates name a target, and a map waits until the alliance view and offense planning also need one.
 - Picking who has scouts, which needs the troop counts of phase 2.
 

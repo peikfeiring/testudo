@@ -18,10 +18,11 @@ export type Capture = {
 export type Parser = 'ownPlayer' | 'outgoingReinforcements' | 'scoutReport'
 
 // What became of a pasted scout report: posted in Discord for whoever asked for the
-// village to be scouted, not posted because nobody asked or because the report is
-// from before they asked, or not posted because Discord could not be reached, in
-// which case the request stays open.
-export type ScoutReportOutcome = 'posted' | 'not_asked' | 'too_old' | 'not_posted'
+// village to be scouted, not posted because nobody asked, because what they asked
+// for is the other kind of scouting or because the report is from before they
+// asked, or not posted because Discord could not be reached, in which case the
+// request stays open.
+export type ScoutReportOutcome = 'posted' | 'not_asked' | 'other_kind' | 'too_old' | 'not_posted'
 
 export type IngestResult =
   | { synced: true; group: string; account: string; scoutReport?: ScoutReportOutcome }
@@ -75,11 +76,16 @@ export type DefCall = {
 }
 
 // A request to have a village scouted, as the dashboard lists it while it is open.
+// What the scouts are to look at beside the troops. The game sends them for one
+// or the other.
+export type ScoutKind = 'resources' | 'defenses'
+
 export type ScoutRequest = {
   id: number
   groupId: number
   x: number
   y: number
+  kind: ScoutKind
   // From the map import, so null for a village founded since the last one.
   village: { name: string; player: string } | null
   note: string | null

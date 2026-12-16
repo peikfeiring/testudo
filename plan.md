@@ -243,17 +243,19 @@ Owner tasks:
 Built:
 
 - A member asks for a village to be scouted, by its coordinates and with an optional note. The request is listed on the group's dashboard. It is not posted in Discord.
-- A village has one open request at a time.
+- The asker chooses what to scout, troops and resources or troops and defenses, as the game sends scouts for one or the other. Nothing is chosen for them. Asked for by the owner on 2026-12-16.
+- A village has one open request of each kind at a time.
 - A member says "I'll scout it" on a request, and the group sees who. One member at a time, and they can step back.
 - Whoever asked, def leaders and admins can cancel a request.
 - A pasted report of scouts who looked at a village's resources and troops is read: the village, its troops, its resources, its cranny and how many scouts went and died.
-- When the village has an open request, the bot posts the report in Discord with a mention of whoever asked, and the request closes. A report on a village nobody asked about is sent nowhere.
+- When the village has an open request for resources, the bot posts the report in Discord with a mention of whoever asked, and the request closes. A report on a village nobody asked about is sent nowhere, and so is a report of resources on a village with a request for defenses only.
 - Only a report from after the request answers it. The report's date is in the time zone the game holds for the player, which it takes from their browser, so the web UI reads it in the browser's time zone.
 - The report is kept in Discord only. When it cannot be posted, the request stays open and the member is told to paste again.
 - Reports go to a scouting channel an admin picks in the group's settings, and to the def channel until one is picked.
 
 Known limits:
 
+- A report of defenses is not read, so nothing pasted answers a request for defenses. Whoever scouts tells the asker, who cancels the request. The form says so. It waits for the owner's saved report of defenses.
 - Units are named as the scout's game names them, so in the scout's language.
 - Only a date written as day.month.year is read, the one way a saved page shows. A report dated another way is reported as unreadable, which says when another way is in use.
 - A member who has set the game to another time zone than their browser's gets the report's time wrong by the difference.

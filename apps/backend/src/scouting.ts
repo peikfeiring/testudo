@@ -1,5 +1,5 @@
 import type { ScoutReport } from '@testudo/parsers'
-import type { ScoutReportOutcome, ScoutRequest } from '@testudo/protocol'
+import type { ScoutKind, ScoutReportOutcome, ScoutRequest } from '@testudo/protocol'
 import { and, eq, isNull, lt, or, sql, type SQL } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/pg-core'
 import { Hono } from 'hono'
@@ -15,6 +15,7 @@ type SessionUser = NonNullable<Awaited<ReturnType<typeof sessionUser>>>
 
 // A request is one line on the dashboard, and so is its note.
 const MAX_NOTE = 200
+const KINDS: ScoutKind[] = ['resources', 'defenses']
 
 const isOpen = eq(scoutRequests.status, 'open')
 const scouts = alias(users, 'scouts')
@@ -26,6 +27,7 @@ async function loadRequests(where: SQL | undefined): Promise<ScoutRequest[]> {
       groupId: scoutRequests.groupId,
       x: scoutRequests.targetX,
       y: scoutRequests.targetY,
+      kind: scoutRequests.kind,
       villageName: mapVillages.name,
       playerName: mapVillages.playerName,
       note: scoutRequests.note,
@@ -62,7 +64,8 @@ async function loadRequests(where: SQL | undefined): Promise<ScoutRequest[]> {
 // Discord with a mention of whoever asked, and the request is closed. The report is
 // kept nowhere else, so the request stays open when it could not be posted. Only a
 // report from after the request answers it: an older one says what the village held
-// before anybody asked.
+// before anybody asked. The one report that is read is of resources, so it answers
+// a request for resources and not one for defenses.
 export async function answerScoutRequest(
   groupId: number,
   scoutedBy: string,
@@ -74,10 +77,14 @@ export async function answerScoutRequest(
     eq(scoutRequests.targetY, report.target.y),
     isOpen,
   )
+  const forResources = and(onVillage, eq(scoutRequests.kind, 'resources'))
   const [request] = await loadRequests(
-    and(onVillage, lt(scoutRequests.createdAt, new Date(report.at))),
+    and(forResources, lt(scoutRequests.createdAt, new Date(report.at))),
   )
-  if (!request) return (await loadRequests(onVillage)).length ? 'too_old' : 'not_asked'
+  if (!request) {
+    if ((await loadRequests(forResources)).length) return 'too_old'
+    return (await loadRequests(onVillage)).length ? 'other_kind' : 'not_asked'
+  }
   const [to] = await db
     .select({
       channelId: sql<string>`coalesce(${groups.scoutChannelId}, ${groups.defChannelId})`,
@@ -131,18 +138,37 @@ export const scouting = new Hono<{
     }
     const x = whole(body?.x)
     const y = whole(body?.y)
+    const kind = KINDS.find((known) => known === body?.kind)
     const note = typeof body?.note === 'string' ? body.note.trim() : ''
     if (!between(x, -MAX_COORDINATE, MAX_COORDINATE) || !between(y, -MAX_COORDINATE, MAX_COORDINATE)) {
       return c.json({ error: 'Those are not coordinates on the map.' }, 400)
+    }
+    if (!kind) {
+      return c.json(
+        { error: 'Say what to scout: troops and resources, or troops and defenses.' },
+        400,
+      )
     }
     if (note.length > MAX_NOTE) {
       return c.json({ error: `Keep the note under ${MAX_NOTE} characters.` }, 400)
     }
     const [created] = await db
       .insert(scoutRequests)
-      .values({ groupId, targetX: x, targetY: y, note: note || null, requestedByUserId: user.id })
+      .values({
+        groupId,
+        targetX: x,
+        targetY: y,
+        kind,
+        note: note || null,
+        requestedByUserId: user.id,
+      })
       .onConflictDoNothing({
-        target: [scoutRequests.groupId, scoutRequests.targetX, scoutRequests.targetY],
+        target: [
+          scoutRequests.groupId,
+          scoutRequests.targetX,
+          scoutRequests.targetY,
+          scoutRequests.kind,
+        ],
         where: sql`status = 'open'`,
       })
       .returning({ id: scoutRequests.id })
@@ -155,11 +181,12 @@ export const scouting = new Hono<{
             eq(scoutRequests.groupId, groupId),
             eq(scoutRequests.targetX, x),
             eq(scoutRequests.targetY, y),
+            eq(scoutRequests.kind, kind),
             isOpen,
           ),
         )
       return c.json(
-        { error: 'That village already has a scouting request.', requestId: existing?.id },
+        { error: 'That village already has a scouting request for that.', requestId: existing?.id },
         409,
       )
     }

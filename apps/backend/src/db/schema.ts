@@ -327,6 +327,9 @@ export const reinforcements = pgTable(
 // Scouted: answered by a scout report, which was posted in Discord and is not kept here.
 export const scoutRequestStatus = pgEnum('scout_request_status', ['open', 'cancelled', 'scouted'])
 
+// The two things the game lets scouts look at beside the troops, one per trip.
+export const scoutKind = pgEnum('scout_kind', ['resources', 'defenses'])
+
 // A member's wish to have a village scouted, most often an enemy's.
 export const scoutRequests = pgTable(
   'scout_requests',
@@ -335,6 +338,7 @@ export const scoutRequests = pgTable(
     groupId: groupId(),
     targetX: smallint().notNull(),
     targetY: smallint().notNull(),
+    kind: scoutKind().notNull(),
     note: text(),
     status: scoutRequestStatus().notNull().default('open'),
     requestedByUserId: ref()
@@ -346,8 +350,8 @@ export const scoutRequests = pgTable(
     createdAt: instant().notNull().defaultNow(),
   },
   (t) => [
-    uniqueIndex('scout_requests_one_open_per_target')
-      .on(t.groupId, t.targetX, t.targetY)
+    uniqueIndex('scout_requests_one_open_per_target_and_kind')
+      .on(t.groupId, t.targetX, t.targetY, t.kind)
       .where(sql`${t.status} = 'open'`),
   ],
 )

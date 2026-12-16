@@ -1,4 +1,4 @@
-import type { ScoutRequest } from '@testudo/protocol'
+import type { ScoutKind, ScoutRequest } from '@testudo/protocol'
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { coordinates } from './callParts.tsx'
 import { CoordinateInputs } from './CoordinateInputs.tsx'
@@ -6,6 +6,10 @@ import type { Group } from './Groups.tsx'
 import { go, Link } from './route.tsx'
 
 const REFRESH_MS = 10_000
+const KIND: Record<ScoutKind, string> = {
+  resources: 'Troops and resources',
+  defenses: 'Troops and defenses',
+}
 
 export function ScoutRequests({
   group,
@@ -62,7 +66,7 @@ export function ScoutRequests({
                   {request.village?.name ?? 'Unknown village'} {coordinates(request)}
                 </span>
                 <span className="row-meta scout-about">
-                  {request.village && `${request.village.player}. `}
+                  {KIND[request.kind]}. {request.village && `${request.village.player}. `}
                   Asked by {request.requestedBy.name}
                 </span>
                 {request.scout ? (
@@ -136,7 +140,7 @@ export function NewScoutRequest({ group }: { group: Group }) {
         groupId: group.id,
         x: Number(x),
         y: Number(y),
-        note: new FormData(event.currentTarget).get('note'),
+        ...Object.fromEntries(new FormData(event.currentTarget)),
       }),
     })
     if (res.ok) return go(`/groups/${group.id}`)
@@ -170,6 +174,23 @@ export function NewScoutRequest({ group }: { group: Group }) {
                     : 'The map has no village there. It updates once a day, so check the coordinates unless the village is new.'}
               </span>
             </div>
+            <label className="field">
+              <span className="field-label">What to scout</span>
+              <select name="kind" defaultValue="" required>
+                <option value="" disabled>
+                  Choose one
+                </option>
+                {Object.entries(KIND).map(([kind, label]) => (
+                  <option key={kind} value={kind}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+              <span className="field-hint">
+                Scouts look at one or the other. Testudo cannot read a report of defenses yet:
+                whoever scouts tells you what they found, and you cancel the request.
+              </span>
+            </label>
             <label className="field">
               <span className="field-label">Note</span>
               <input name="note" maxLength={200} />

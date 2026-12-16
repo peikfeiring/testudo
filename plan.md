@@ -141,7 +141,7 @@ What the attack reading rests on, and where it stops:
 Owner tasks:
 
 - [x] Save a rally point page showing an incoming attack. The parser for attacks cannot be written without it.
-- [ ] Paste a live rally point with an attack on its way, and open the draft it makes. A normal attack, not a raid, would show whether those are read too.
+- [x] Paste a live rally point with an attack on its way, and open the draft it makes. Done on 2026-12-16: the attack was read, made one draft, and the opened call was posted in Discord. Whether it was a raid or a normal attack is not kept, so note here when a normal attack has been read.
 - [x] Save a rally point page showing an outgoing reinforcement.
 - [ ] Turn on server backups before the alliance runs real calls.
 

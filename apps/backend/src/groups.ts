@@ -48,6 +48,15 @@ const NOT_IN_GROUP = 'You are not in that group.'
 // An attack count is only as true as the last page the player sent. A day on, the
 // attack has long landed.
 const ATTACKS_FRESH_MS = 24 * 60 * 60 * 1000
+// The attacks a village's rally point showed have all landed since its mark was
+// last read. A mark read after the last of them landed tells of others.
+const seenAttacksLanded = sql<boolean>`coalesce((
+  select max(${incomingAttacks.landingAt}) between ${villages.attacksReadAt} and now()
+  from ${incomingAttacks}
+  where ${incomingAttacks.groupId} = ${villages.groupId}
+    and ${incomingAttacks.targetX} = ${villages.x}
+    and ${incomingAttacks.targetY} = ${villages.y}
+), false)`
 const NOT_ADMIN = 'Only an admin of the group can change its settings.'
 // The game's own tribe holds the first player's place on the map. Its villages
 // never grow and are nobody's to find. Checked on ts8.x1.europe.travian.com.
@@ -146,6 +155,7 @@ export const groupRoutes = new Hono<{ Variables: { user: SessionUser } }>()
           account: accounts.name,
           readAt: villages.attacksReadAt,
           callId: defCalls.id,
+          landed: seenAttacksLanded,
         })
         .from(villages)
         .innerJoin(accounts, eq(accounts.id, villages.accountId))
@@ -163,16 +173,11 @@ export const groupRoutes = new Hono<{ Variables: { user: SessionUser } }>()
             eq(villages.groupId, group.id),
             eq(villages.underAttack, true),
             gt(villages.attacksReadAt, new Date(Date.now() - ATTACKS_FRESH_MS)),
-            // The mark stays as the last page left it. When the attacks its rally
-            // point showed have all landed since then, the mark is out of date. One
-            // read after the last of them landed tells of attacks not seen here.
-            sql`coalesce((
-              select max(${incomingAttacks.landingAt}) not between ${villages.attacksReadAt} and now()
-              from ${incomingAttacks}
-              where ${incomingAttacks.groupId} = ${villages.groupId}
-                and ${incomingAttacks.targetX} = ${villages.x}
-                and ${incomingAttacks.targetY} = ${villages.y}
-            ), true)`,
+            // The mark stays as the last page left it, so it is out of date once the
+            // attacks seen have landed. That holds only when the mark was read with
+            // them: one read later may stand for attacks sent in between, and the
+            // village stays listed as landed for all that is known.
+            sql`not (${seenAttacksLanded} and coalesce(${villages.attacksReadAt} <= ${villages.attackListReadAt}, false))`,
           ),
         )
         .orderBy(desc(villages.attacksReadAt), villages.name)

@@ -190,6 +190,13 @@
       "when": 1797411610192,
       "tag": "0026_no_attack_count",
       "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "7",
+      "when": 1797414707358,
+      "tag": "0027_attack_list_read_at",
+      "breakpoints": true
     }
   ]
 }

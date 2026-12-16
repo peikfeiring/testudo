@@ -134,6 +134,7 @@ What the attack reading rests on, and where it stops:
 - The village list marks a village as under attack and does not say by how many, so the dashboard shows the mark and not a count.
 - The page does not say which troops are coming. A call shows where each attack comes from and when it lands.
 - A draft lands when the first of its attacks does. Attacks still on their way after that make a new draft the next time the rally point is pasted. So do new attacks on a village whose draft was dismissed, while the dismissed attacks stay dismissed.
+- A village leaves the dashboard's list of those under attack when the attacks its rally point showed have landed. If the player pasted another page between that reading and the landing, more attacks may have been sent that no page here shows, so the village stays listed as "Seen attacks landed" until they paste again. No page read so far says how many attacks are on their way to a village, which is what would settle it without a paste.
 - A draft is the village's one call in progress, so a call by hand for that village is refused while it waits. A member who is neither the attacked player nor a leader can then only wait for one of them. Decide whether any member should be able to open a draft.
 
 ### Carried over from phase 0

@@ -201,8 +201,9 @@ export function Dashboard({
           <h2 className="section-title">Villages under attack</h2>
           <p className="section-hint">
             As the game showed it on the last page each player sent. A village leaves the list
-            when the attacks its rally point showed have landed. One whose rally point was not
-            sent stays listed until that player sends a page again.
+            when the attacks its rally point showed have landed. If the player sent another page
+            in between, more may be on their way that Testudo has not seen, so it stays listed
+            until they send a page again. So does one whose rally point was not sent.
           </p>
           <div className="card">
             <ul className="rows">
@@ -214,9 +215,15 @@ export function Dashboard({
                   <span className="row-meta">
                     {attacked.account}, read {span(Date.now() - Date.parse(attacked.readAt))} ago
                   </span>
-                  <span className="tag" data-alarm="true">
-                    Under attack
-                  </span>
+                  {attacked.landed ? (
+                    <span className="tag" data-quiet="true">
+                      Seen attacks landed
+                    </span>
+                  ) : (
+                    <span className="tag" data-alarm="true">
+                      Under attack
+                    </span>
+                  )}
                   {attacked.callId === null ? (
                     <Link
                       className="button button-small"

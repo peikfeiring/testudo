@@ -217,6 +217,9 @@ export const villages = pgTable(
     // player next pastes a page, so the mark means nothing without its age.
     underAttack: boolean().notNull().default(false),
     attacksReadAt: instant(),
+    // When the attacks themselves were last read, from the village's own rally
+    // point. A mark read later than this may stand for attacks not seen here.
+    attackListReadAt: instant(),
   },
   (t) => [unique().on(t.accountId, t.travianVillageId)],
 )

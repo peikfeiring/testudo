@@ -175,6 +175,10 @@ export type GroupStatus = {
     account: string
     readAt: string
     callId: number | null
+    // The attacks its rally point showed have all landed, and it is still listed
+    // because a page marked it after they were read and before they landed. More
+    // may have been sent in between, and only another page tells.
+    landed: boolean
   }[]
   // Players the nightly map showed leaving the group's alliance, until a leader
   // marks each as handled. Only the group's def leaders and admins get it.

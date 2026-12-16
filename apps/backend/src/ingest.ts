@@ -269,11 +269,16 @@ export const ingest = new Hono()
     )
     for (const village of ownPlayer.villages) {
       const { name, x, y, underAttack } = village
+      // Only the village's own rally point lists the attacks on it.
+      const listed = capture.attacks?.some(({ target }) => target.x === x && target.y === y)
       // A page that does not say must not wipe what an earlier one said.
-      const read =
-        underAttack === undefined
-          ? { name, x, y }
-          : { name, x, y, underAttack, attacksReadAt: new Date() }
+      const read = {
+        name,
+        x,
+        y,
+        ...(underAttack !== undefined && { underAttack, attacksReadAt: readAt }),
+        ...(listed && { attackListReadAt: readAt }),
+      }
       await tx
         .insert(villages)
         .values({ groupId: group.id, accountId, travianVillageId: village.id, ...read })

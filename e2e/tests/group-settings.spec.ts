@@ -22,7 +22,7 @@ test('an admin adds a role to somebody in the group', async ({ context, page }) 
     await page.goto(WEB_URL)
     // The group's settings are one of its pages, beside the dashboard and the tools.
     const pages = page.getByRole('navigation', { name: 'Pages' })
-    await expect(pages.getByRole('link')).toHaveText(['Dashboard', 'Tools', 'Group settings'])
+    await expect(pages.getByRole('link')).toHaveText(['Dashboard', 'Troops', 'Tools', 'Group settings'])
     await pages.getByRole('link', { name: 'Group settings' }).click()
     await expect(page.getByRole('heading', { name: 'Group settings' })).toBeVisible()
     await expect(pages.getByRole('link', { name: 'Group settings' })).toHaveAttribute('aria-current', 'page')
@@ -89,7 +89,7 @@ test('somebody who is not an admin of the group cannot open its settings', async
 
     await page.goto(WEB_URL)
     await expect(page.getByRole('heading', { name: 'Sample Group' })).toBeVisible()
-    await expect(page.getByRole('navigation', { name: 'Pages' }).getByRole('link')).toHaveText(['Dashboard', 'Tools'])
+    await expect(page.getByRole('navigation', { name: 'Pages' }).getByRole('link')).toHaveText(['Dashboard', 'Troops', 'Tools'])
 
     await page.goto(`${WEB_URL}/groups/${groupId}/settings`)
     await expect(page.getByText('Only an admin of Sample Group can open this page.')).toBeVisible()

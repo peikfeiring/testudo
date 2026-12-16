@@ -9,6 +9,7 @@ import {
   defCalls,
   gameworlds,
   groups,
+  incomingAttacks,
   mapVillages,
   memberships,
   users,
@@ -221,6 +222,58 @@ test('every member is told which villages are under attack, how fresh that is, a
   expect((await read()).underAttack).toEqual(expected)
   expect((await read(other)).underAttack).toEqual(expected)
 
+  await db.delete(defCalls).where(eq(defCalls.groupId, groupId))
+  await db.delete(villages).where(eq(villages.accountId, account!.id))
+  await db.delete(accounts).where(eq(accounts.id, account!.id))
+})
+
+test('a village is under attack no longer once the attacks its rally point showed have landed, unless a page has marked it since', async () => {
+  const minutesAgo = (minutes: number) => new Date(Date.now() - minutes * 60 * 1000)
+  const [account] = await db
+    .insert(accounts)
+    .values({ groupId, travianPlayerId: 778, name: 'Gunnar' })
+    .returning()
+  // Each village with when its mark was read and when the attacks seen on it land.
+  const attacked: [string, Date, Date[]][] = [
+    ['All landed', minutesAgo(10), [minutesAgo(5), minutesAgo(2)]],
+    ['One to come', minutesAgo(10), [minutesAgo(2), minutesAgo(-20)]],
+    ['Marked since', minutesAgo(1), [minutesAgo(5)]],
+  ]
+  for (const [index, [name, attacksReadAt, landings]] of attacked.entries()) {
+    const at = { x: 60 + index, y: 60 }
+    await db.insert(villages).values({
+      groupId,
+      accountId: account!.id,
+      travianVillageId: 7780 + index,
+      name,
+      ...at,
+      underAttack: true,
+      attacksReadAt,
+    })
+    const [call] = await db
+      .insert(defCalls)
+      .values({ groupId, targetX: at.x, targetY: at.y, landingAt: landings[0]!, status: 'landed' })
+      .returning()
+    await db.insert(incomingAttacks).values(
+      landings.map((landingAt) => ({
+        groupId,
+        defCallId: call!.id,
+        targetX: at.x,
+        targetY: at.y,
+        originX: 1,
+        originY: 1,
+        landingAt,
+        wave: 0,
+      })),
+    )
+  }
+
+  expect((await read(other)).underAttack.map((row) => row.village)).toEqual([
+    'Marked since',
+    'One to come',
+  ])
+
+  await db.delete(incomingAttacks).where(eq(incomingAttacks.groupId, groupId))
   await db.delete(defCalls).where(eq(defCalls.groupId, groupId))
   await db.delete(villages).where(eq(villages.accountId, account!.id))
   await db.delete(accounts).where(eq(accounts.id, account!.id))

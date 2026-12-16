@@ -147,7 +147,7 @@ Owner tasks:
 - [ ] Get a domain for Testudo and add it as a redirect in the Discord developer portal. The temporary address is blocked by at least one internet provider's DNS.
 - [x] Keep Travian support's written answers on file. They are quoted under Hard constraints.
 - [x] Paste real game pages from Chrome and from Firefox and see that they are read. Done on 2026-12-11 with a rally point from the live game: from Chrome its villages and reinforcement were read and the arrival time matched the game's, and a paste from Firefox was read as well.
-- [ ] Paste a scout report from the live game for a village with an open scouting request, and see it posted in Discord.
+- [x] Paste a scout report from the live game for a village with an open scouting request, and see it posted in Discord. Done on 2026-12-16: the owner asked for a village to be scouted, pasted the report, and it was read and posted in Discord. The server has the request as scouted and no parser failure.
 
 Agent tasks:
 
@@ -234,7 +234,7 @@ Web UI:
 
 Asked for by the owner on 2026-12-10, beside the phases: a member asks the group to scout a village, another says they will, and the scout's report reaches whoever asked.
 
-Status on 2026-12-11: built. Not yet tried with a real paste and a real Discord post.
+Status on 2026-12-16: built, and tried by the owner with a report of resources from the live game, which was read and posted in Discord.
 
 Owner tasks:
 

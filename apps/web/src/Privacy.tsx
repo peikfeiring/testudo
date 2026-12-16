@@ -31,6 +31,10 @@ export function Privacy() {
               where and when they land.
             </li>
             <li>
+              From the rally point and from the troops tab of the village statistics: how many
+              of each unit belong to a village, wherever they are.
+            </li>
+            <li>
               From a scout report: the village scouted, the time, the troops there, its resources
               or its buildings, and how many scouts went and died.
             </li>
@@ -99,8 +103,9 @@ export function Privacy() {
             </li>
             <li>
               <strong>Its def leaders and admins</strong> also see which accounts have sent pages,
-              with their number of villages and their population, and who here plays an account
-              that has left the alliance.
+              with their number of villages and their population, the troops of every village,
+              and who here plays an account that has left the alliance. Among the members, only
+              those who play an account see its troops.
             </li>
             <li>
               <strong>Its admins</strong> also see the list of members, with Discord names and

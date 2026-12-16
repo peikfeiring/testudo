@@ -204,6 +204,13 @@
       "when": 1797414979461,
       "tag": "0028_scout_channel_required",
       "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1797430715463,
+      "tag": "0029_village_troops",
+      "breakpoints": true
     }
   ]
 }

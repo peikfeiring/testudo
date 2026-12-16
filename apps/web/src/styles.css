@@ -523,8 +523,13 @@ body {
   white-space: normal;
 }
 
-.scout-note {
+.scout-note,
+.troops {
   flex-basis: 100%;
+}
+
+.troops {
+  font-variant-numeric: tabular-nums;
 }
 
 .row-meta {

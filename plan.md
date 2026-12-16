@@ -76,7 +76,7 @@ Every record belongs to a group, and a group belongs to one gameworld. That sing
 | Def call | Target, landing time, amount needed, status, Discord message | Statuses: draft, open, landed, cancelled. Filled is not a status: it follows from what has been sent |
 | Pledge | A member's "I'm sending" on a call | May exist without a matching reinforcement |
 | Reinforcement | Origin, destination, units, arrival time | Captured from the sender's game pages |
-| Troop snapshot | Units per village at a point in time | Added in phase 2 |
+| Troop snapshot | Units per village at a point in time | Kept on the village since 2026-12-16: the troops that belong to it, wherever they are, and when they were read. Only the latest is kept |
 
 Attribute every capture to the account shown on the page, not to the logged-in user. A sitter playing someone else's account must update that account's data.
 
@@ -319,8 +319,8 @@ What Gettertools offers, from the menu of its own home page, which names the too
 | --- | --- | --- |
 | Search inactives | Built, as the inactive finder | Done |
 | Defense tables | Built, as def calls | Done |
-| Troop tool | Not built | Phase 2, the troop sync |
-| Alliance troop overview | Not built | Phase 3 |
+| Troop tool | Built, as the troops page: a member sees the troops of the accounts they play. The hero is counted and nothing else about it is read | Done |
+| Alliance troop overview | Def leaders and admins see every account's troops on the same page, as a list with no filters or sums | Phase 3 for the rest |
 | Battle report archive | Scout reports are read, and not kept | Phase 3 |
 | Attack operations | Not built | Phase 4 |
 | Statistics | Only when a player last grew is kept | Population history, below |
@@ -358,7 +358,7 @@ Start this phase only after the alliance has run real def calls through phase 1 
 
 ### Scope
 
-- Sync troop counts per village from the game pages that show them.
+- Sync troop counts per village from the game pages that show them. Built on 2026-12-16, asked for by the owner ahead of the rest of the phase. See below.
 - Calculate travel time from each member's villages to the target, using distance, unit speed and gameworld speed.
 - Show on each call which members can arrive before landing time and with how much defense.
 - Ping only those members in Discord, not the whole channel.
@@ -366,6 +366,16 @@ Start this phase only after the alliance has run real def calls through phase 1 
 - Confirm arrival from the defended member's rally point, so sent and arrived are tracked separately.
 - Warn when the reinforcements' upkeep exceeds what the defended village can feed.
 - Remind members whose troop data is older than a set age, by Discord DM, at most once a day.
+
+### The troop sync as built
+
+Built on 2026-12-16 from two pages the owner saved from their own account. What is kept for a village is the troops that belong to it, wherever they are: at home, on their way, or standing in another village.
+
+- The troops tab of the village statistics gives every village of the account at once, from its list of own troops. Its other lists are not read.
+- A village's rally point overview gives that village. The total is worked out there: the troops at home, those on their way out and back, and those standing elsewhere. On the saved pages the two readings agreed.
+- A rally point with a filter chosen shows only part of the troops and is not read for them. A list shorter than its heading says is refused, so a cut-off page cannot pass as the whole.
+- Assumed and not yet proven: that every movement out of a village and every troop standing elsewhere is that village's own, and that a rally point with very many movements still shows them all on one page. Trapped troops, and troops a village keeps in its own oases, have not been seen on either page.
+- A member sees the troops of the accounts they play. Def leaders and admins see everybody's. Nothing is added up and nothing is used by def calls yet.
 
 ### Acceptance criteria
 

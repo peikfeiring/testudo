@@ -98,6 +98,23 @@ function areAttacks(attacks: unknown, own: Capture['ownPlayer']) {
   return true
 }
 
+// A page gives the troops of the account's own villages, and of each once.
+function areTroops(troops: unknown, own: Capture['ownPlayer']) {
+  if (!Array.isArray(troops) || troops.length > MAX_VILLAGES) return false
+  const given = new Set<number>()
+  for (const one of troops as Partial<NonNullable<Capture['troops']>[number]>[]) {
+    const { villageId, units } = one ?? {}
+    if (!own.villages.some((village) => village.id === villageId) || given.has(villageId!)) {
+      return false
+    }
+    given.add(villageId!)
+    if (typeof units !== 'object' || units === null || Array.isArray(units)) return false
+    if (upkeepOf(units) === null) return false
+    if (!Object.values(units).every((count) => isAmong(count, 1, MAX_UNITS))) return false
+  }
+  return true
+}
+
 const ISO_INSTANT = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/
 // A report cannot be from the future. A little is allowed for clocks that disagree.
 const CLOCK_SLACK_MS = 5 * 60 * 1000
@@ -140,17 +157,21 @@ function readCapture(body: unknown): Capture | { malformed: Parser } {
     return { malformed: 'ownPlayer' }
   }
   if (!isOwnPlayer(capture.ownPlayer)) return { malformed: 'ownPlayer' }
-  const { gameworld, ownPlayer, reinforcements, attacks, scoutReport } = capture as Capture
+  const { gameworld, ownPlayer, reinforcements, attacks, troops, scoutReport } =
+    capture as Capture
   if (reinforcements !== undefined && !areReinforcements(reinforcements, ownPlayer)) {
     return { malformed: 'outgoingReinforcements' }
   }
   if (attacks !== undefined && !areAttacks(attacks, ownPlayer)) {
     return { malformed: 'incomingAttacks' }
   }
+  if (troops !== undefined && !areTroops(troops, ownPlayer)) {
+    return { malformed: 'villageTroops' }
+  }
   if (scoutReport !== undefined && !isScoutReport(scoutReport)) {
     return { malformed: 'scoutReport' }
   }
-  return { gameworld, ownPlayer, reinforcements, attacks, scoutReport }
+  return { gameworld, ownPlayer, reinforcements, attacks, troops, scoutReport }
 }
 
 // Short, plain values only: a report says where a parser failed, never what was on the page.
@@ -271,6 +292,7 @@ export const ingest = new Hono()
       const { name, x, y, underAttack } = village
       // Only the village's own rally point lists the attacks on it.
       const listed = capture.attacks?.some(({ target }) => target.x === x && target.y === y)
+      const owned = capture.troops?.find(({ villageId }) => villageId === village.id)
       // A page that does not say must not wipe what an earlier one said.
       const read = {
         name,
@@ -278,6 +300,7 @@ export const ingest = new Hono()
         y,
         ...(underAttack !== undefined && { underAttack, attacksReadAt: readAt }),
         ...(listed && { attackListReadAt: readAt }),
+        ...(owned && { troops: owned.units, troopsReadAt: readAt }),
       }
       await tx
         .insert(villages)

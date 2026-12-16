@@ -219,6 +219,10 @@ export const villages = pgTable(
     // When the attacks themselves were last read, from the village's own rally
     // point. A mark read later than this may stand for attacks not seen here.
     attackListReadAt: instant(),
+    // The troops that belong to the village, wherever they are, by the game's names
+    // for its units, and when a pasted page last gave them. Null: never read.
+    troops: jsonb().$type<Record<string, number>>(),
+    troopsReadAt: instant(),
   },
   (t) => [unique().on(t.accountId, t.travianVillageId)],
 )

@@ -10,6 +10,7 @@ import { Privacy } from './Privacy.tsx'
 import { NewScoutRequest } from './Scouting.tsx'
 import { Settings } from './Settings.tsx'
 import { Tools } from './Tools.tsx'
+import { Troops } from './Troops.tsx'
 
 type User = { id: number; discordUsername: string; canCreateGroups: boolean; isOwner: boolean }
 
@@ -104,7 +105,7 @@ export function App() {
   const locked = shields.filter((shield) => shield.locked).length
 
   const callId = /^\/calls\/(\d+)$/.exec(path)?.[1]
-  const groupPath = /^\/groups\/(\d+)(\/call|\/scout|\/settings|\/tools)?$/.exec(path)
+  const groupPath = /^\/groups\/(\d+)(\/call|\/scout|\/settings|\/tools|\/troops)?$/.exec(path)
   const withId = (id: string | null | undefined) =>
     groups?.find((candidate) => String(candidate.id) === id)
   // The dashboard at / shows the group chosen last time, or the first one.
@@ -117,6 +118,7 @@ export function App() {
   const tab = groupPath?.[2] ?? ''
   const tabs = [
     ['', 'Dashboard'],
+    ['/troops', 'Troops'],
     ['/tools', 'Tools'],
     ...(group?.role === 'admin' ? [['/settings', 'Group settings']] : []),
   ]
@@ -181,6 +183,8 @@ export function App() {
           <NewGroup onCreated={(id) => void groupCreated(id)} />
         ) : user && !groups ? null : user && group && groupPath?.[2] === '/settings' ? (
           <GroupSettings group={group} userId={user.id} />
+        ) : group && groupPath?.[2] === '/troops' ? (
+          <Troops group={group} />
         ) : group && groupPath?.[2] === '/tools' ? (
           <Tools group={group} />
         ) : group && groupPath?.[2] === '/scout' ? (

@@ -1,5 +1,5 @@
 import { gameworldFromUrl } from '@testudo/parsers'
-import type { GroupSettings, GroupStatus, InactiveVillages } from '@testudo/protocol'
+import type { GroupSettings, GroupStatus, GroupTroops, InactiveVillages } from '@testudo/protocol'
 import {
   and,
   count,
@@ -38,6 +38,7 @@ import {
 import { botGuilds, botInviteUrl, guildMember, guildOptions } from './discord.ts'
 import { importStaleMaps } from './map/import.ts'
 import { roleOf, syncMemberships } from './memberships.ts'
+import { upkeepOf } from './units.ts'
 
 type SessionUser = NonNullable<Awaited<ReturnType<typeof sessionUser>>>
 
@@ -284,6 +285,49 @@ export const groupRoutes = new Hono<{ Variables: { user: SessionUser } }>()
       underAttack,
       mine,
     })
+  })
+  .get('/groups/:groupId/troops', async (c) => {
+    const user = c.get('user')
+    const group = await groupOf(user.id, Number(c.req.param('groupId')))
+    if (!group) return c.json({ error: NOT_IN_GROUP }, 403)
+    const mine = new Set(
+      (
+        await db
+          .select({ accountId: accountUsers.accountId })
+          .from(accountUsers)
+          .where(and(eq(accountUsers.userId, user.id), eq(accountUsers.groupId, group.id)))
+      ).map((row) => row.accountId),
+    )
+    const rows = await db
+      .select({
+        accountId: accounts.id,
+        account: accounts.name,
+        name: villages.name,
+        x: villages.x,
+        y: villages.y,
+        units: villages.troops,
+        readAt: villages.troopsReadAt,
+      })
+      .from(villages)
+      .innerJoin(accounts, eq(accounts.id, villages.accountId))
+      .where(eq(villages.groupId, group.id))
+      .orderBy(accounts.name, accounts.id, villages.name, villages.id)
+    const shown = new Map<number, GroupTroops['accounts'][number]>()
+    for (const { accountId, account, units, readAt, ...village } of rows) {
+      // What troops somebody has is for them and for those who lead the defense.
+      if (group.role === 'member' && !mine.has(accountId)) continue
+      if (!shown.has(accountId)) {
+        shown.set(accountId, { account, mine: mine.has(accountId), villages: [] })
+      }
+      shown.get(accountId)!.villages.push({
+        ...village,
+        troops:
+          units && readAt
+            ? { units, upkeep: upkeepOf(units) ?? 0, readAt: readAt.toISOString() }
+            : null,
+      })
+    }
+    return c.json<GroupTroops>({ accounts: [...shown.values()] })
   })
   .get('/groups/:groupId/tools/inactive', async (c) => {
     const group = await groupOf(c.get('user').id, Number(c.req.param('groupId')))

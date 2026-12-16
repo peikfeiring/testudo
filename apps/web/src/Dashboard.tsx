@@ -55,7 +55,12 @@ function pastedText(pasted: Pasted, gameworld: string) {
       ? ` ${plural(pasted.attacks, 'attack')} on the village ${pasted.attacks === 1 ? 'is' : 'are'} on the way.` +
         (result.drafts ? ' Nobody has called for defense yet.' : '')
       : ''
-  return `Read ${account}: ${plural(pasted.villages, 'village')}${troops}.${scouted}${attacks}`
+  const owned = pasted.villageTroopsUnread
+    ? ' The troops of the villages could not be read, and the problem was reported.'
+    : pasted.troopVillages > 0
+      ? ` The troops of ${plural(pasted.troopVillages, 'village')} were read.`
+      : ''
+  return `Read ${account}: ${plural(pasted.villages, 'village')}${troops}.${owned}${scouted}${attacks}`
 }
 
 // Travian forbids any tool to read the game itself, in the browser or out of it.
@@ -82,8 +87,9 @@ function SendPage({ group, onSent }: { group: Group; onSent: () => void }) {
       <h2 className="section-title">Send a game page</h2>
       <p className="section-hint">
         Travian lets no tool read the game, so you bring the page here. {COPY_AGAIN} Any page
-        brings your villages up to date. The rally point's overview also brings the troops you
-        have on their way and the attacks on their way to the village, and a scout report
+        brings your villages up to date. The rally point's overview also brings the troops of
+        its village, those you have on their way and the attacks on their way to it. The troops
+        tab of the village statistics brings the troops of all your villages, and a scout report
         answers the scouting request for its village.
       </p>
       <div className="card">

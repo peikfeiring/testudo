@@ -4,6 +4,7 @@ import type {
   ScoutKind,
   ScoutReport,
   SentReinforcement,
+  VillageTroops,
 } from '@testudo/parsers'
 
 export type { ScoutKind }
@@ -12,19 +13,27 @@ export type { ScoutKind }
 // copied in the game and pasted into Testudo. The page itself stays in the
 // browser. Every page names the account and its villages. The reinforcements on
 // their way out of a village and the attacks on their way to it are there when the
-// page showed any, which the rally point does. What scouts found is there when the
-// page was their report. A pasted page does not say which gameworld it is from, so
+// page showed any, which the rally point does. The troops that belong to villages
+// are there when the page gave them, which the rally point does for its village and
+// the village statistics do for all. What scouts found is there when the page was
+// their report. A pasted page does not say which gameworld it is from, so
 // that is the gameworld of the group it was pasted into.
 export type Capture = {
   gameworld: string
   ownPlayer: OwnPlayer
   reinforcements?: SentReinforcement[]
   attacks?: IncomingAttack[]
+  troops?: VillageTroops[]
   scoutReport?: ScoutReport
 }
 
 // The parts of a capture, by the name of the parser that reads each.
-export type Parser = 'ownPlayer' | 'outgoingReinforcements' | 'incomingAttacks' | 'scoutReport'
+export type Parser =
+  | 'ownPlayer'
+  | 'outgoingReinforcements'
+  | 'incomingAttacks'
+  | 'villageTroops'
+  | 'scoutReport'
 
 // What became of a pasted scout report: posted in Discord for whoever asked for the
 // village to be scouted, not posted because nobody asked, because what they asked
@@ -200,6 +209,24 @@ export type GroupStatus = {
 }
 
 export type CaptureKind = 'villages'
+
+// The troops of a group's accounts, village by village. A member gets the accounts
+// they play. Def leaders and admins get every account in the group.
+export type GroupTroops = {
+  accounts: {
+    account: string
+    // The asking user plays this account.
+    mine: boolean
+    villages: {
+      name: string
+      x: number
+      y: number
+      // The troops that belong to the village, wherever they are, with their crop
+      // upkeep and when a pasted page last gave them. Null: never read.
+      troops: { units: Record<string, number>; upkeep: number; readAt: string } | null
+    }[]
+  }[]
+}
 
 // What the inactive finder found: villages near a place whose player has not grown
 // for some days, nearest first.

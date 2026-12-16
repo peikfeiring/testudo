@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { createSignedInUser, WEB_URL } from './harness.ts'
 
-test('a member of one group sees its name, and a member of two chooses between them', async ({
+test('a member of one group sees its name once, and a member of two chooses between them', async ({
   context,
   page,
 }) => {
@@ -11,7 +11,10 @@ test('a member of one group sees its name, and a member of two chooses between t
     await user.signIn(context)
 
     await page.goto(WEB_URL)
-    await expect(page.getByRole('banner')).toContainText(`Sample Group · ${first.host}`)
+    // The dashboard names the group and its gameworld, so the header does not.
+    await expect(page.getByRole('heading', { name: 'Sample Group' })).toBeVisible()
+    await expect(page.getByText('Sample Group')).toHaveCount(1)
+    await expect(page.getByText(first.host)).toHaveCount(1)
     await expect(page.getByRole('combobox', { name: 'Group' })).toBeHidden()
 
     const second = await user.joinGroup(context)

@@ -9,8 +9,8 @@ const samples = join(import.meta.dirname, '../samples')
 const sample = (name: string) => parse(readFileSync(join(samples, `${name}.html`), 'utf8'))
 
 // A village in the sidebar's list, with the marks the game puts around numbers.
-const entry = (id: number, name: string, x: string, y: string) => `
-<div class="dropContainer"><div class="listEntry village" data-did="${id}">
+const entry = (id: number, name: string, x: string, y: string, marks = '') => `
+<div class="dropContainer"><div class="listEntry village ${marks}" data-did="${id}">
   <a href="#"><div class="iconAndNameWrapper">
     <span class="incomingTroops" data-id="${id}"></span><span class="name" data-did="${id}">${name}</span>
   </div></a>
@@ -32,10 +32,17 @@ test('reads the account and its villages from the sidebar', () => {
   expect(parseOwnPlayer(page)).toEqual({
     name: 'Tricky <name>',
     villages: [
-      { id: 1, name: 'Loose', x: 1, y: -1 },
-      { id: 22, name: 'Far & away', x: -200, y: 200 },
+      { id: 1, name: 'Loose', x: 1, y: -1, underAttack: false },
+      { id: 22, name: 'Far & away', x: -200, y: 200, underAttack: false },
     ],
   })
+})
+
+test('reads which villages the list marks as under attack', () => {
+  const page = parse(
+    sidebar('Aldric', entry(1, 'Hold', '1', '1', 'active attack') + entry(2, 'Mill', '2', '2', 'active')),
+  )
+  expect(parseOwnPlayer(page)!.villages.map((village) => village.underAttack)).toEqual([true, false])
 })
 
 test('takes the account from the sidebar and not from another player named on the page', () => {

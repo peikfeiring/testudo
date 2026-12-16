@@ -107,11 +107,11 @@ test('a member sees the villages under attack and calls for defense for one of t
     // which need not agree with the database's to the second.
     await user.db.query(
       `insert into villages
-         (group_id, account_id, travian_village_id, name, x, y, incoming_attacks, attacks_read_at)
-       values ($1, $2, 1, 'First Village', 1, 1, 0, now()),
-              ($1, $2, 2, 'Second Village', 2, 2, 3, now()),
-              ($1, $3, 3, 'Far Village', 20, 20, 1, now() - interval '330 seconds'),
-              ($1, $3, 4, 'Old Village', 30, 30, 4, now() - interval '25 hours')`,
+         (group_id, account_id, travian_village_id, name, x, y, under_attack, attacks_read_at)
+       values ($1, $2, 1, 'First Village', 1, 1, false, now()),
+              ($1, $2, 2, 'Second Village', 2, 2, true, now()),
+              ($1, $3, 3, 'Far Village', 20, 20, true, now() - interval '330 seconds'),
+              ($1, $3, 4, 'Old Village', 30, 30, true, now() - interval '25 hours')`,
       [groupId, mine, theirs],
     )
     await user.signIn(context)
@@ -123,10 +123,9 @@ test('a member sees the villages under attack and calls for defense for one of t
       .getByRole('listitem')
     await expect(attacked).toHaveCount(2)
     await expect(attacked.nth(0)).toContainText('Second Village (2|2)')
-    await expect(attacked.nth(0)).toContainText('3 attacks')
+    await expect(attacked.nth(0)).toContainText('Under attack')
     await expect(attacked.nth(1)).toContainText('Far Village (20|20)')
     await expect(attacked.nth(1)).toContainText('Another Player, read 5 min ago')
-    await expect(attacked.nth(1)).toContainText('1 attack')
 
     await attacked.nth(1).getByRole('link', { name: 'Call for defense' }).click()
     await expect(page.getByLabel('x coordinate', { exact: true })).toHaveValue('20')

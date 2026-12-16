@@ -38,7 +38,10 @@ const sitter = { id: `sitter-${run}`, username: 'sitter' }
 const sessions: Record<string, string> = {}
 let groupId: number
 
-const capture = (villageList: Capture['ownPlayer']['villages'], name = 'Aldric'): Capture => ({
+// A village as a page gives it. The mark of an attack is left out where the test is
+// not about it, as a web UI from before it was read leaves it out.
+type Listed = { id: number; name: string; x: number; y: number; underAttack?: boolean }
+const capture = (villageList: Listed[], name = 'Aldric') => ({
   gameworld: host,
   ownPlayer: { name, villages: villageList },
 })
@@ -183,30 +186,30 @@ test('a sitter updates the account shown on the page, and is linked to it', asyn
   expect(await storedVillages()).toEqual([{ id: 10, name: 'Hold', x: 1, y: 1 }])
 })
 
-test('the attacks on their way to a village are stored with the time they were read', async () => {
+test('whether a village is under attack is stored with the time it was read', async () => {
   const hold = async () => {
     const [village] = await db.select().from(villages).where(eq(villages.groupId, groupId))
-    return { attacks: village!.incomingAttacks, readAt: village!.attacksReadAt }
+    return { underAttack: village!.underAttack, readAt: village!.attacksReadAt }
   }
   const justNow = (at: Date | null) => at !== null && Date.now() - at.getTime() < 5000
 
-  await send(member, capture([{ id: 10, name: 'Hold', x: 1, y: 1, incomingAttacks: 2 }]))
-  expect(await hold()).toEqual({ attacks: 2, readAt: expect.toSatisfy(justNow) })
+  await send(member, capture([{ id: 10, name: 'Hold', x: 1, y: 1, underAttack: true }]))
+  expect(await hold()).toEqual({ underAttack: true, readAt: expect.toSatisfy(justNow) })
 
-  // A page that gives no count changes nothing.
+  // A page that does not say changes nothing.
   const longAgo = new Date('2026-01-01T00:00:00Z')
   await db.update(villages).set({ attacksReadAt: longAgo }).where(eq(villages.groupId, groupId))
   await send(member, capture([{ id: 10, name: 'Hold', x: 1, y: 1 }]))
-  expect(await hold()).toEqual({ attacks: 2, readAt: longAgo })
+  expect(await hold()).toEqual({ underAttack: true, readAt: longAgo })
 
-  for (const malformed of [-1, 1.5, '2', null, 10_001]) {
-    const res = await send(member, capture([{ id: 10, name: 'Hold', x: 1, y: 1, incomingAttacks: malformed as number }]))
+  for (const malformed of [1, 'true', null]) {
+    const res = await send(member, capture([{ id: 10, name: 'Hold', x: 1, y: 1, underAttack: malformed as unknown as boolean }]))
     expect(res.status).toBe(400)
   }
-  expect(await hold()).toEqual({ attacks: 2, readAt: longAgo })
+  expect(await hold()).toEqual({ underAttack: true, readAt: longAgo })
 
-  await send(member, capture([{ id: 10, name: 'Hold', x: 1, y: 1, incomingAttacks: 0 }]))
-  expect(await hold()).toEqual({ attacks: 0, readAt: expect.toSatisfy(justNow) })
+  await send(member, capture([{ id: 10, name: 'Hold', x: 1, y: 1, underAttack: false }]))
+  expect(await hold()).toEqual({ underAttack: false, readAt: expect.toSatisfy(justNow) })
 })
 
 // What the rally point says about troops that arrive at the given second: a

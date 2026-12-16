@@ -190,21 +190,21 @@ test('every member is told which villages are under attack, how fresh that is, a
     .insert(accounts)
     .values({ groupId, travianPlayerId: 777, name: 'Gunnar' })
     .returning()
-  const village = (n: number, name: string, incomingAttacks: number, attacksReadAt: Date | null) => ({
+  const village = (n: number, name: string, underAttack: boolean, attacksReadAt: Date | null) => ({
     groupId,
     accountId: account!.id,
     travianVillageId: 7770 + n,
     name,
     x: 50 + n,
     y: 50,
-    incomingAttacks,
+    underAttack,
     attacksReadAt,
   })
   await db.insert(villages).values([
-    village(1, 'Raided', 2, minutesAgo(30)),
-    village(2, 'Besieged', 5, minutesAgo(3)),
-    village(3, 'Quiet', 0, minutesAgo(3)),
-    village(4, 'Long landed', 4, minutesAgo(25 * 60)),
+    village(1, 'Raided', true, minutesAgo(30)),
+    village(2, 'Besieged', true, minutesAgo(3)),
+    village(3, 'Quiet', false, minutesAgo(3)),
+    village(4, 'Long landed', true, minutesAgo(25 * 60)),
   ])
   const [call] = await db
     .insert(defCalls)
@@ -215,8 +215,8 @@ test('every member is told which villages are under attack, how fresh that is, a
     .values({ groupId, targetX: 52, targetY: 50, landingAt: minutesAgo(90), status: 'landed' })
 
   const expected = [
-    { village: 'Besieged', x: 52, y: 50, account: 'Gunnar', attacks: 5, readAt: expect.any(String), callId: null },
-    { village: 'Raided', x: 51, y: 50, account: 'Gunnar', attacks: 2, readAt: expect.any(String), callId: call!.id },
+    { village: 'Besieged', x: 52, y: 50, account: 'Gunnar', readAt: expect.any(String), callId: null },
+    { village: 'Raided', x: 51, y: 50, account: 'Gunnar', readAt: expect.any(String), callId: call!.id },
   ]
   expect((await read()).underAttack).toEqual(expected)
   expect((await read(other)).underAttack).toEqual(expected)

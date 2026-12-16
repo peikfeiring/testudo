@@ -64,18 +64,22 @@ const two = (part: number) => String(part).padStart(2, '0')
 const reportDate = (at: Date) =>
   `${two(at.getDate())}.${two(at.getMonth() + 1)}.${two(at.getFullYear() % 100)}, ` +
   `${two(at.getHours())}:${two(at.getMinutes())}:${two(at.getSeconds())}`
+const RESOURCES = `
+        <div>${found('lumber', 100)}${found('clay', 200)}${found('iron', 300)}${found('crop', 400)}</div>
+        <div>${found('building_small tribe3 type23', 150)}${found('carry half', 400)}</div>`
+const DEFENSES = `
+        <div><div class="inlineIcon resources"><i class="building_small tribe3 type16"></i><span class="value">Rally Point level <b>5</b></span></div></div>`
 // The report of two scouts sent from Sample Village, who found forty of a unit in
-// the village at the given coordinates, at the given time.
-const scoutReport = (x: number, y: number, at: Date) => `
+// the village at the given coordinates, at the given time, and its resources unless
+// they looked at something else.
+const scoutReport = (x: number, y: number, at: Date, seen = RESOURCES) => `
 <div id="reportWrapper">
   <div class="header"><div class="time"><div class="text">${reportDate(at)}</div></div></div>
   <div class="body">
     <div class="role attacker">
       <div class="troopHeadline"><a class="village" href="/map?d=${field(0, 0)}">Sample Village</a></div>
       ${troopRows([0, 2], [0, 0])}
-      <table class="additionalInformation"><tbody class="infos"><tr><th>Resources</th><td>
-        <div>${found('lumber', 100)}${found('clay', 200)}${found('iron', 300)}${found('crop', 400)}</div>
-        <div>${found('building_small tribe3 type23', 150)}${found('carry half', 400)}</div>
+      <table class="additionalInformation"><tbody class="infos"><tr><th>Information</th><td>${seen}
       </td></tr></tbody></table>
     </div>
     <div class="role defender">
@@ -277,7 +281,17 @@ test('a member pastes a scout report: it answers the scouting request for the vi
 
     await copyAndPaste(context, page, gamePage(OWN_VILLAGE, scoutReport(5, 6, now), 'reports'))
     await expect(page.getByRole('status')).toHaveText(
-      'Read Sample Player: 1 village. The request for that village asks for its defenses and the scout report shows its resources, so it was not sent on.',
+      'Read Sample Player: 1 village. The request for that village asks for the other of resources and defenses, so the scout report was not sent on.',
+    )
+    // A report of its defenses is the one that request waits for. The made-up group
+    // has no channel in Discord, so the report has nowhere to be posted.
+    await copyAndPaste(
+      context,
+      page,
+      gamePage(OWN_VILLAGE, scoutReport(5, 6, now, DEFENSES), 'reports'),
+    )
+    await expect(page.getByRole('status')).toHaveText(
+      'Read Sample Player: 1 village. The scout report could not be posted in Discord. Paste it again in a while.',
     )
 
     await copyAndPaste(context, page, gamePage(OWN_VILLAGE, scoutReport(3, 4, yesterday), 'reports'))

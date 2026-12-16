@@ -48,6 +48,11 @@ const report = ({
   target = `${SITE}/map?d=${field(-7, 150)}`,
   resources = ['‭1,250‬', '640', '0', '45,000'],
   seen = amount('building_small tribe3 type23', '200') + amount('carry half', '90'),
+  found = `
+          <div><div class="inlineIconList resourceWrapper">
+            ${['lumber', 'clay', 'iron', 'crop'].map((icon, position) => amount(icon, resources[position] ?? '')).join('')}
+          </div></div>
+          <div><div class="inlineIconList resourceWrapper">${seen}</div></div>`,
   time = '03.02.26, 14:05:09',
 }: {
   scouts?: Troops[]
@@ -55,6 +60,8 @@ const report = ({
   target?: string
   resources?: string[]
   seen?: string
+  // All that the scouts found, where it is not resources.
+  found?: string
   time?: string
 } = {}) => `
 <div id="reportWrapper">
@@ -70,13 +77,8 @@ const report = ({
       </div></div>
       ${scouts.map(troopTable).join('')}
       <table class="additionalInformation"><tbody class="infos"><tr>
-        <th>Resources</th>
-        <td>
-          <div><div class="inlineIconList resourceWrapper">
-            ${['lumber', 'clay', 'iron', 'crop'].map((icon, position) => amount(icon, resources[position] ?? '')).join('')}
-          </div></div>
-          <div><div class="inlineIconList resourceWrapper">${seen}</div></div>
-        </td>
+        <th>Information</th>
+        <td>${found}</td>
       </tr></tbody></table>
     </div>
     <div class="role defender">
@@ -99,8 +101,29 @@ test('reads what the scouts found: the village, its troops, its resources and it
       { unit: 'Phalanx', count: 1250, lost: 0 },
       { unit: 'Hero', count: 1, lost: 0 },
     ],
+    kind: 'resources',
     resources: { lumber: 1250, clay: 640, iron: 0, crop: 45000 },
     cranny: 200,
+  })
+})
+
+// What scouts who looked at the defenses found, as the game lists it.
+const defenses = (...buildings: string[]) =>
+  `<div><div class="inlineIconList resourceWrapper">${buildings.join('')}</div></div>`
+const RALLY_POINT = amount('building_small tribe3 type16', 'Rally Point level <b>5</b>')
+const WALL = amount('building_small tribe3 type33', 'Palisade  level\n<b>12</b>')
+
+test('reads what scouts who looked at the defenses found: the buildings and their levels', () => {
+  expect(parseScoutReport(parse(report({ found: defenses(RALLY_POINT, WALL) })))).toEqual({
+    target: { x: -7, y: 150 },
+    at: new Date(2026, 1, 3, 14, 5, 9).toISOString(),
+    scouts: { sent: 12, lost: 2 },
+    troops: [
+      { unit: 'Phalanx', count: 1250, lost: 0 },
+      { unit: 'Hero', count: 1, lost: 0 },
+    ],
+    kind: 'defenses',
+    buildings: ['Rally Point level 5', 'Palisade level 12'],
   })
 })
 
@@ -132,6 +155,11 @@ test('finds no scout report on another page, nor in the report of a raid', () =>
   expect(parseScoutReport(parse('<p>Log in</p>'))).toBeNull()
   // A raid lists what was carried off where scouts list what there is, and no cranny.
   expect(parseScoutReport(parse(report({ seen: amount('carry full', '1,210/3,000') })))).toBeNull()
+  // Nor is it one of defenses for showing a building beside what was carried off.
+  expect(
+    parseScoutReport(parse(report({ seen: RALLY_POINT + amount('carry full', '1,210/3,000') }))),
+  ).toBeNull()
+  expect(parseScoutReport(parse(report({ found: '' })))).toBeNull()
 })
 
 test('fails loudly on a report it does not understand', () => {
@@ -152,6 +180,9 @@ test('fails loudly on a report it does not understand', () => {
     { scouts: [{ ...SCOUTS, dead: ['0'] }] },
     { defenders: [{ ...AT_HOME, counts: ['?', '?', '?'] }] },
     { defenders: [{ ...AT_HOME, names: ['Phalanx', '', 'Hero'] }] },
+    { found: defenses(amount('building_small tribe3 type16', 'Rally Point')) },
+    { found: defenses(RALLY_POINT), time: ' ' },
+    { found: defenses(RALLY_POINT), scouts: [] },
   ]) {
     expect(() => parseScoutReport(parse(report(changed)))).toThrow()
   }
@@ -167,6 +198,7 @@ test.skipIf(!existsSync(join(samples, 'clipboard-scout-report.html')))(
     expect(Date.parse(found.at)).toBeLessThan(Date.now())
     expect(found.scouts.sent).toBeGreaterThan(0)
     expect(found.scouts.lost).toBeLessThanOrEqual(found.scouts.sent)
+    if (found.kind !== 'resources') throw new Error('the saved report is one of resources')
     for (const amount of [...Object.values(found.resources), found.cranny]) {
       expect(amount).toBeGreaterThanOrEqual(0)
     }
@@ -174,5 +206,21 @@ test.skipIf(!existsSync(join(samples, 'clipboard-scout-report.html')))(
     for (const other of ['dorf1', 'rally-point-incoming', 'clipboard-rally-point-outgoing-reinforcement']) {
       expect(parseScoutReport(sample(other))).toBeNull()
     }
+  },
+)
+
+test.skipIf(!existsSync(join(samples, 'clipboard-scout-report-defenses.html')))(
+  'reads the saved report of defenses',
+  () => {
+    const page = sample('clipboard-scout-report-defenses')
+    const own = parseOwnPlayer(page)!.villages.map(({ x, y }) => ({ x, y }))
+    const found = parseScoutReport(page)!
+    expect(own).not.toContainEqual(found.target)
+    expect(Date.parse(found.at)).toBeLessThan(Date.now())
+    expect(found.scouts.sent).toBeGreaterThan(0)
+    expect(found.scouts.lost).toBeLessThanOrEqual(found.scouts.sent)
+    if (found.kind !== 'defenses') throw new Error('the saved report is one of defenses')
+    expect(found.buildings.length).toBeGreaterThan(0)
+    for (const building of found.buildings) expect(building).toMatch(/^\S.* \d+$/)
   },
 )

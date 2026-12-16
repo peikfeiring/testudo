@@ -50,8 +50,16 @@ const REPORT = {
     { unit: 'Phalanx', count: 1250, lost: 5 },
     { unit: 'Hero', count: 1, lost: 0 },
   ],
+  kind: 'resources',
   resources: { lumber: 1250, clay: 640, iron: 0, crop: 45000 },
   cranny: 200,
+}
+// What scouts who looked at the defenses report in place of resources and cranny.
+const DEFENSES = {
+  kind: 'defenses',
+  resources: undefined,
+  cranny: undefined,
+  buildings: ['Rally Point level 5', 'Palisade level 12'],
 }
 // The scout pastes a page of their own account, which is on the map, with a report on it.
 const paste = (report: Record<string, unknown> = {}) =>
@@ -289,7 +297,7 @@ test('a report on a village nobody asked about is posted nowhere', async () => {
   expect(await open(asker)).toHaveLength(1)
 })
 
-test('a report of resources does not answer a request for defenses', async () => {
+test('a report of resources does not answer a request for defenses, nor the other way around', async () => {
   await ask(asker, { kind: 'defenses' })
 
   expect(await pasted()).toBe('other_kind')
@@ -298,6 +306,30 @@ test('a report of resources does not answer a request for defenses', async () =>
   await ask(other)
   expect(await pasted()).toBe('posted')
   expect((await open(asker)).map((wish) => wish.kind)).toEqual(['defenses'])
+
+  await request(asker, 'POST', `/${(await open(asker))[0]!.id}/cancel`)
+  await ask(other)
+  expect(await pasted(DEFENSES)).toBe('other_kind')
+  expect(discord.sendScoutReport).toHaveBeenCalledOnce()
+})
+
+test('a pasted report of defenses answers a request for defenses, with the buildings the scouts saw', async () => {
+  await ask(asker, { kind: 'defenses' })
+  const at = new Date(Date.now() + 2000)
+  const stamp = Math.floor(at.getTime() / 1000)
+
+  expect(await pasted({ ...DEFENSES, at: at.toISOString() })).toBe('posted')
+
+  expect(discord.sendScoutReport.mock.calls[0]![1].embeds[0].description).toBe(
+    [
+      'Village of Ulf',
+      `Scouted <t:${stamp}:R>, at <t:${stamp}:T> on <t:${stamp}:D>`,
+      '**Troops:** 1,250 Phalanx (5 lost), 1 Hero',
+      '**Defenses:** Rally Point level 5, Palisade level 12',
+      '**Scouts:** 12 sent, 2 lost',
+    ].join('\n'),
+  )
+  expect(await open(asker)).toEqual([])
 })
 
 test('a report from before the scouting was asked for does not answer it', async () => {
@@ -370,6 +402,11 @@ test('a scout report that cannot be right is refused, and its parser named', asy
     { resources: { lumber: 1, clay: 2, iron: 3 } },
     { resources: { lumber: 1, clay: 2, iron: 3, crop: -4 } },
     { cranny: 1.5 },
+    { kind: undefined },
+    { kind: 'walls' },
+    { ...DEFENSES, buildings: [] },
+    { ...DEFENSES, buildings: ['Rally Point level 5', ''] },
+    { ...DEFENSES, buildings: 'a wall' },
   ]) {
     const res = await paste(wrong)
     expect(res.status).toBe(400)

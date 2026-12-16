@@ -2,7 +2,7 @@
 
 ## Purpose and principles
 
-This is a coordination tool for a Travian: Legends alliance, built to replace Travco. Defense calls are the first feature and the measure of whether the tool works.
+This is a coordination tool for a Travian: Legends alliance, built to replace Travco. Defense calls are the first feature and the measure of whether the tool works. Since 2026-12-16 it also aims to take over what the alliance uses Gettertools for, where that gains from what Testudo already knows. See "Covering what Gettertools does".
 
 The owner is a solo developer with no hard deadline. The tool serves one alliance first and must be able to take on other alliances later without a rewrite.
 
@@ -290,6 +290,40 @@ Status on 2026-12-11: built.
 - Distance is a straight line and ignores that the map wraps at its edges. At most 100 fields, 60 days and 200 villages.
 - Standing still is not proof. A player who only trains troops, or who is at the building limit, does not grow either.
 
+## Covering what Gettertools does
+
+Put on the roadmap by the owner on 2026-12-16. The best organised alliances use Travco for live coordination and Gettertools for statistics, planning and troop bookkeeping. Testudo is to cover both, in the order below, and not feature for feature.
+
+What Gettertools offers, from the menu of its own home page, which names the tools without describing them: a search for inactive and active players, statistics of players and alliances, a map, a troop tool for a member's troops and hero, a battle report archive, defense tables, a crop tool, and calculators for interception, path and speed, culture points, technology, NPC trading and saving troops. Travian's own pages about it could not be opened on 2026-12-16. Summaries of them add attack operations with real and fake waves, an alliance group with members' troops and sitters, and an analysis of incoming attacks. Read Gettertools itself before building any of these.
+
+| Gettertools feature | In Testudo | Where it goes |
+| --- | --- | --- |
+| Search inactives | Built, as the inactive finder | Done |
+| Defense tables | Built, as def calls | Done |
+| Troop tool | Not built | Phase 2, the troop sync |
+| Alliance troop overview | Not built | Phase 3 |
+| Battle report archive | Scout reports are read, and not kept | Phase 3 |
+| Attack operations | Not built | Phase 4 |
+| Statistics | Only when a player last grew is kept | Population history, below |
+| Path and interception calculators | Not built | Travel time comes with phase 2. No calculator pages |
+| Map | Not built | Not planned |
+| Crop tool | Not built | Not planned |
+
+The order, and why:
+
+1. **Troop tool.** Phase 2 as it stands. It makes def calls smarter and is what the alliance troop overview and the operations planner are built on.
+2. **Report archive.** Members already paste reports to answer scouting requests. Keep every pasted report with the village it is about, and read the other kinds of report. Part of phase 3.
+3. **Operations planner.** Phase 4 as it stands. It is the main reason organised alliances use Gettertools, and it needs the troop tool first.
+
+One small task stands beside the phases:
+
+- [ ] Keep each night's population of every player and alliance. History starts only when this is built, as it did for the inactive finder, so it is worth storing before anything shows it.
+
+Left to Gettertools on purpose:
+
+- Calculators and statistics pages. They are free there, work well, and gain nothing from being tied to the alliance's data.
+- The crop tool. The nightly map appears to list villages only and not empty fields, so it would need data Testudo has no allowed way to get. Check the map export before taking this as settled.
+
 ## Phase 2: Smarter defense
 
 Phase 2 makes the tool do the thinking a def leader does by hand: who has troops, who can arrive in time, and whether the village can feed them.
@@ -325,8 +359,8 @@ These phases are outlines. Write each one out to the level of phase 1 before sta
 
 | Phase | Goal | Main pieces | Done when |
 | --- | --- | --- | --- |
-| 3. Alliance view | Leaders see the alliance at a glance | Troop and village overview with filters, permissions from the group's roles, export to CSV | A def leader answers "how much defense do we have near these coordinates" in under 30 seconds |
-| 4. Offense | Plan and run attack operations | Target and wave planner, send-time calculation, personal reminders by Discord DM | An operation with 10 attackers runs with no spreadsheet |
+| 3. Alliance view | Leaders see the alliance at a glance | Troop and village overview with filters, an archive of pasted reports by village, permissions from the group's roles, export to CSV | A def leader answers "how much defense do we have near these coordinates" in under 30 seconds |
+| 4. Offense | Plan and run attack operations | Target and wave planner with real and fake waves, send-time calculation, personal reminders by Discord DM. Builds on the troop sync of phase 2 | An operation with 10 attackers runs with no spreadsheet |
 | 5. Open up | Other alliances can use the tool | Self-service group creation, translations, privacy policy, a plan for hosting costs | A second alliance sets up with no help from the owner |
 
 Phase 5 keeps syncing free. If the tool needs income, charge for something else.
@@ -369,3 +403,5 @@ Settled with the owner on 2026-12-03, except where marked pending.
 - [Travian: Legends game rules](https://travian.com/gamerules)
 - [How can I remove a bot or script from my browser? (Travian support)](https://support.travian.com/en/articles/122-how-can-i-remove-a-bot-script-from-my-browser)
 - [Travco (beta) extension, Chrome Web Store](https://chrome.google.com/webstore/detail/travco-beta/kfifhgicpgnncpabikgmnbdifjhcjgkf)
+- [Gettertools](https://www.gettertools.com/), its home page, read on 2026-12-16
+- [Useful tools (Travian support)](https://support.travian.com/en/support/solutions/articles/7000092482-useful-tools), known from search results only

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { Call } from './Call.tsx'
 import { Dashboard } from './Dashboard.tsx'
 import { Formation, type Shield } from './Formation.tsx'
-import { Groups, type Conflict, type Group } from './Groups.tsx'
+import { Groups, NewGroup, type Conflict, type Group } from './Groups.tsx'
 import { GroupSettings } from './GroupSettings.tsx'
 import { NewCall } from './NewCall.tsx'
 import { go, Link, usePath } from './route.tsx'
@@ -78,9 +78,9 @@ export function App() {
   }
 
   // A new group opens on its dashboard, which sends its admin on to choose the alliance.
-  async function groupsChanged(createdGroupId?: number) {
+  async function groupCreated(id: number) {
     await loadGroups()
-    if (createdGroupId !== undefined) chooseGroup(String(createdGroupId))
+    chooseGroup(String(id))
   }
 
   return (
@@ -89,26 +89,31 @@ export function App() {
         <Link className="wordmark" to="/">
           Testudo
         </Link>
-        {group && (
-          <select
-            className="group-select"
-            aria-label="Group"
-            value={group.id}
-            onChange={(event) => chooseGroup(event.target.value)}
-          >
-            {groups?.map((option) => (
-              <option key={option.id} value={option.id}>
-                {option.name} · {option.gameworld}
-              </option>
-            ))}
-          </select>
-        )}
+        {group &&
+          (groups?.length === 1 ? (
+            <span className="group-name">
+              {group.name} · {group.gameworld}
+            </span>
+          ) : (
+            <select
+              className="group-select"
+              aria-label="Group"
+              value={group.id}
+              onChange={(event) => chooseGroup(event.target.value)}
+            >
+              {groups?.map((option) => (
+                <option key={option.id} value={option.id}>
+                  {option.name} · {option.gameworld}
+                </option>
+              ))}
+            </select>
+          ))}
         {user && (
           <div className="account">
             <span className="account-name">{user.discordUsername}</span>
             {user.canCreateGroups && (
-              <Link className="button-quiet button-small" to="/groups">
-                Groups
+              <Link className="button-quiet button-small" to="/groups/new">
+                New group
               </Link>
             )}
             {user.isOwner && (
@@ -142,22 +147,9 @@ export function App() {
           <Settings onChanged={() => void loadUser()} />
         ) : user && callId ? (
           <Call id={callId} userId={user.id} />
-        ) : user && !groups ? null : user && groups && path === '/groups' ? (
-          <>
-            <header className="page-head">
-              <Link className="back" to="/">
-                Dashboard
-              </Link>
-              <h1 className="headline">Groups</h1>
-            </header>
-            <Groups
-              groups={groups}
-              conflicts={conflicts}
-              canCreate={user.canCreateGroups}
-              onChanged={(createdGroupId) => void groupsChanged(createdGroupId)}
-            />
-          </>
-        ) : user && group && groupPath?.[2] === '/settings' ? (
+        ) : user?.canCreateGroups && path === '/groups/new' ? (
+          <NewGroup onCreated={(id) => void groupCreated(id)} />
+        ) : user && !groups ? null : user && group && groupPath?.[2] === '/settings' ? (
           <GroupSettings group={group} userId={user.id} />
         ) : group && groupPath?.[2] === '/tools' ? (
           <Tools group={group} />
@@ -204,12 +196,7 @@ export function App() {
             </Formation>
 
             {user && groups && (
-              <Groups
-                groups={groups}
-                conflicts={conflicts}
-                canCreate={user.canCreateGroups}
-                onChanged={(createdGroupId) => void groupsChanged(createdGroupId)}
-              />
+              <Groups groups={groups} conflicts={conflicts} canCreate={user.canCreateGroups} />
             )}
           </>
         )}

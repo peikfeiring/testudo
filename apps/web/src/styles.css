@@ -255,6 +255,14 @@ body {
 
 /* Dashboard */
 
+.group-name {
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 650;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .group-select {
   flex: 0 1 22rem;
   min-width: 0;
@@ -405,12 +413,6 @@ body {
 
 .card-body {
   padding: 1.25rem 1.5rem;
-}
-
-.card-title {
-  margin: 0 0 1rem;
-  font-weight: 700;
-  font-size: 1.125rem;
 }
 
 .rows {
@@ -805,6 +807,7 @@ body {
     display: none;
   }
 
+  .group-name,
   .group-select {
     order: 1;
     flex-basis: 100%;

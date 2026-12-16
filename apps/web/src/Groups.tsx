@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { Link } from './route.tsx'
+import { go, Link } from './route.tsx'
 
 export type Group = { id: number; name: string; gameworld: string; role: string }
 export type Conflict = { group: string; keptGroup: string }
@@ -15,15 +15,11 @@ export function Groups({
   groups,
   conflicts,
   canCreate,
-  onChanged,
 }: {
   groups: Group[]
   conflicts: Conflict[]
   canCreate: boolean
-  onChanged: (createdGroupId?: number) => void
 }) {
-  const [creating, setCreating] = useState(false)
-
   return (
     <section className="section">
       <h2 className="section-title">Your groups</h2>
@@ -53,26 +49,34 @@ export function Groups({
           on the same gameworld.
         </p>
       ))}
-      {canCreate && !creating && (
+      {canCreate && (
         <div className="section-actions">
-          <button className="button-quiet" onClick={() => setCreating(true)}>
+          <Link className="button-quiet" to="/groups/new">
             Create group
-          </button>
+          </Link>
         </div>
-      )}
-      {creating && (
-        <CreateGroup
-          onDone={(createdGroupId) => {
-            setCreating(false)
-            onChanged(createdGroupId)
-          }}
-        />
       )}
     </section>
   )
 }
 
-function CreateGroup({ onDone }: { onDone: (createdGroupId?: number) => void }) {
+export function NewGroup({ onCreated }: { onCreated: (groupId: number) => void }) {
+  return (
+    <>
+      <header className="page-head">
+        <Link className="back" to="/">
+          Dashboard
+        </Link>
+        <h1 className="headline">New group</h1>
+      </header>
+      <section className="section">
+        <CreateGroup onCreated={onCreated} />
+      </section>
+    </>
+  )
+}
+
+function CreateGroup({ onCreated }: { onCreated: (groupId: number) => void }) {
   const [guilds, setGuilds] = useState<Named[] | null>(null)
   const [inviteUrl, setInviteUrl] = useState('')
   const [guildId, setGuildId] = useState('')
@@ -107,16 +111,15 @@ function CreateGroup({ onDone }: { onDone: (createdGroupId?: number) => void }) 
       body: JSON.stringify({ ...form, guildId }),
     })
     const body = await res.json().catch(() => null)
-    if (res.ok) return onDone(body?.id)
+    if (res.ok) return onCreated(body.id)
     setError(body?.error ?? 'The group was not created. Try again.')
   }
 
   if (!guilds) return null
   if (guilds.length === 0) {
     return (
-      <div className="card section-actions">
+      <div className="card">
         <div className="card-body">
-          <h3 className="card-title">New group</h3>
           <p>The Testudo bot is not in a Discord server you manage yet.</p>
           <div className="form-actions">
             <a className="button" href={inviteUrl} target="_blank" rel="noreferrer">
@@ -125,7 +128,7 @@ function CreateGroup({ onDone }: { onDone: (createdGroupId?: number) => void }) 
             <button className="button-quiet" onClick={() => void loadGuilds()}>
               Check again
             </button>
-            <button className="button-quiet" onClick={() => onDone()}>
+            <button className="button-quiet" onClick={() => go('/')}>
               Cancel
             </button>
           </div>
@@ -134,9 +137,8 @@ function CreateGroup({ onDone }: { onDone: (createdGroupId?: number) => void }) 
     )
   }
   return (
-    <form className="card section-actions" onSubmit={submit}>
+    <form className="card" onSubmit={submit}>
       <div className="card-body">
-        <h3 className="card-title">New group</h3>
         <label className="field">
           <span className="field-label">Discord server</span>
           <select value={guildId} onChange={(event) => setGuildId(event.target.value)}>
@@ -183,7 +185,7 @@ function CreateGroup({ onDone }: { onDone: (createdGroupId?: number) => void }) 
           <button className="button" disabled={!options}>
             Create group
           </button>
-          <button className="button-quiet" type="button" onClick={() => onDone()}>
+          <button className="button-quiet" type="button" onClick={() => go('/')}>
             Cancel
           </button>
         </div>

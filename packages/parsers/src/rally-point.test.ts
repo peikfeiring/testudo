@@ -2,7 +2,8 @@ import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test } from 'vitest'
 import { parseOwnPlayer } from './own-player.ts'
-import { parseIncomingAttacks, parseOutgoingReinforcements } from './rally-point.ts'
+import { parseIncomingAttacks, parseOutgoingReinforcements, parseRallyPointTroops } from './rally-point.ts'
+import { parseVillageStatisticsTroops } from './village-statistics.ts'
 
 const parse = (html: string) => new DOMParser().parseFromString(html, 'text/html')
 // The saved pages are not in the repository, so the test on them only runs where they exist.
@@ -194,4 +195,107 @@ test.skipIf(!existsSync(samples))('reads the attack on the saved page, and none 
   ]) {
     expect(parseIncomingAttacks(sample(other))).toEqual([])
   }
+})
+
+// Troops standing in a village, as the rally point lists them under their own
+// headings: with the number of the village they stand in when that is this one,
+// and with a way to send them back when they are somebody else's.
+const standing = ({
+  here = true,
+  sendBack = false,
+  icons = ['u1', 'u2', 'u3', 'u4', 'u5', 'u6', 'u7', 'u8', 'u9', 'u10', 'uhero'],
+  counts = ['100', '0', '0', '20', '0', '0', '0', '0', '0', '0', '1'],
+} = {}) => `
+<table class="troop_details"${here ? ' data-did="31"' : ''}>
+  <thead><tr><td class="role"><a href="/map?d=${field(12, -34)}">Hold</a></td>
+    <td class="troopHeadline"><a href="/profile/7">Troops</a></td></tr></thead>
+  <tbody class="units"><tr><th class="coords"></th>
+    ${icons.map((icon) => `<td class="uniticon"><img class="unit ${icon}" alt="A unit"></td>`).join('')}
+  </tr></tbody>
+  <tbody class="units last"><tr><th>Troops</th>
+    ${counts.map((count) => `<td class="unit${count === '0' ? ' none' : ''}">${count}</td>`).join('')}
+  </tr></tbody>
+  <tbody class="infos"><tr><th>Upkeep</th><td>
+    <div class="sup">120</div>${sendBack ? '<div class="sback"><a class="arrow">Send back</a></div>' : ''}
+  </td></tr></tbody>
+</table>`
+// The rally point's overview: its filters, and under each heading the troops it counts.
+const overview = (sections: string[][], filter = '') => `
+<div id="content" class="build buildRallyPoint"><div id="build" class="gid16">
+  <div class="data rallyPointOverviewContainer">
+    <div class="filterWrapper"><button class="iconFilter ${filter}"></button><button class="iconFilter"></button></div>
+    ${sections.map((tables) => `<h4 class="spacer">Some troops (${tables.length})</h4>${tables.join('<a></a>')}`).join('')}
+  </div>
+</div></div>`
+const few = (first: string, fourth = '0') => [first, '0', '0', fourth, '0', '0', '0', '0', '0', '0', '0']
+// Everything a rally point lists at once: troops coming in, going out, standing in
+// the village and standing elsewhere.
+const busy = [
+  [
+    movement({ kind: 'inReturn', counts: few('30') }),
+    // Somebody else's reinforcements on their way here, and an attack.
+    movement({ kind: 'inSupply', counts: few('999') }),
+    attack(),
+  ],
+  [
+    movement({ kind: 'outRaid', counts: few('5', '7') }),
+    movement({ kind: 'outSupply', counts: few('40') }),
+    movement({ kind: 'outSettler', icons: ['u10'], counts: ['3'] }),
+  ],
+  [
+    standing(),
+    // Somebody else's troops standing here, and animals caught in the village.
+    standing({ sendBack: true, counts: few('999') }),
+    standing({ sendBack: true, icons: ['u31', 'u32'], counts: ['4', '0'] }),
+  ],
+  [standing({ here: false, counts: few('60') })],
+]
+
+test('adds up the troops of the village: at home, sent out, on their way back and standing elsewhere', () => {
+  expect(parseRallyPointTroops(parse(overview(busy)))).toEqual({
+    villageId: 31,
+    units: { u1: 100 + 30 + 5 + 40 + 60, u4: 20 + 7, u10: 3, uhero: 1 },
+  })
+  expect(parseRallyPointTroops(parse(overview([[standing({ counts: few('0') })]])))).toEqual({
+    villageId: 31,
+    units: {},
+  })
+})
+
+test('reads no troops from a rally point that shows only some of them, nor from another page', () => {
+  expect(parseRallyPointTroops(parse(overview(busy, 'iconFilterActive')))).toBeNull()
+  expect(parseRallyPointTroops(parse(movement()))).toBeNull()
+  expect(parseRallyPointTroops(parse('<p>Log in</p>'))).toBeNull()
+})
+
+test('fails loudly on troops it cannot add up', () => {
+  const cutShort = overview(busy).replace(/\(3\)/, '(4)')
+  for (const page of [
+    // A heading that counts more than the page shows under it.
+    cutShort,
+    overview([busy[0]!, busy[1]!]),
+    overview([[standing(), standing()]]),
+    overview([[movement({ kind: 'outRaid', icons: ['u21'], counts: ['5'] })], [standing()]]),
+    overview([[standing({ counts: few('?') })]]),
+  ]) {
+    expect(() => parseRallyPointTroops(parse(page))).toThrow()
+  }
+})
+
+test.skipIf(!existsSync(samples))('the troops added up on the saved rally point are those the saved statistics give', () => {
+  const page = sample('clipboard-rally-point-troops')
+  const troops = parseRallyPointTroops(page)!
+  expect(parseOwnPlayer(page)!.villages.map((village) => village.id)).toContain(troops.villageId)
+  const listed = parseVillageStatisticsTroops(sample('clipboard-village-statistics-troops')).find(
+    (village) => village.villageId === troops.villageId,
+  )!
+  // The two pages were saved a minute apart, in which a unit can be trained or lost.
+  for (const unit of new Set([...Object.keys(troops.units), ...Object.keys(listed.units)])) {
+    expect(Math.abs((troops.units[unit] ?? 0) - (listed.units[unit] ?? 0))).toBeLessThanOrEqual(1)
+  }
+
+  // Saved with a filter on, so with only some of the troops.
+  expect(parseRallyPointTroops(sample('clipboard-rally-point-incoming-attack'))).toBeNull()
+  expect(parseRallyPointTroops(sample('dorf1'))).toBeNull()
+  expect(parseRallyPointTroops(sample('clipboard-village-statistics-troops'))).toBeNull()
 })

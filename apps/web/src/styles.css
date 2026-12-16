@@ -307,14 +307,6 @@ body {
 
 /* Dashboard */
 
-.group-name {
-  min-width: 0;
-  overflow: hidden;
-  font-weight: 650;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 .group-select {
   flex: 0 1 22rem;
   min-width: 0;
@@ -871,7 +863,6 @@ body {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .group-name,
   .group-select {
     order: 1;
     flex-basis: 100%;

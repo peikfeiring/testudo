@@ -138,25 +138,21 @@ export function App() {
         <Link className="wordmark" to="/">
           Testudo
         </Link>
-        {group &&
-          (groups?.length === 1 ? (
-            <span className="group-name">
-              {group.name} · {group.gameworld}
-            </span>
-          ) : (
-            <select
-              className="group-select"
-              aria-label="Group"
-              value={group.id}
-              onChange={(event) => chooseGroup(event.target.value)}
-            >
-              {groups?.map((option) => (
-                <option key={option.id} value={option.id}>
-                  {option.name} · {option.gameworld}
-                </option>
-              ))}
-            </select>
-          ))}
+        {/* Every page of a group names it, so the header does only where there is a choice. */}
+        {group && groups && groups.length > 1 && (
+          <select
+            className="group-select"
+            aria-label="Group"
+            value={group.id}
+            onChange={(event) => chooseGroup(event.target.value)}
+          >
+            {groups.map((option) => (
+              <option key={option.id} value={option.id}>
+                {option.name} · {option.gameworld}
+              </option>
+            ))}
+          </select>
+        )}
         {user && <AccountMenu user={user} onSignOut={() => void signOut()} />}
       </header>
 

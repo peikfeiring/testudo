@@ -61,6 +61,7 @@ beforeAll(async () => {
       name: 'Shield',
       discordGuildId: GUILD,
       defChannelId: 'c',
+      scoutChannelId: 'c',
     })
     .returning()
   groupId = group!.id
@@ -84,7 +85,7 @@ test('an admin sees the people in the group with their role from Discord', async
     alliances: [],
     defChannelId: 'c',
     pingDistance: 30,
-    scoutChannelId: null,
+    scoutChannelId: 'c',
     channels,
     people: [
       { userId: ids[admin.id], name: admin.username, discordRole: 'admin', givenRole: null, defender: false },
@@ -229,7 +230,7 @@ test('refuses anyone but an admin, an admin changing their own role, a stranger 
   expect(await roleOf(plain)).toBe('member')
 })
 
-test('an admin picks a channel of its own for scout reports, and can put them back with the def calls', async () => {
+test('an admin picks the channel for scout reports, and it is always one of the server\'s channels', async () => {
   const change = (user: { id: string }, body: unknown) =>
     app.request(`/api/groups/${groupId}/scouting`, {
       method: 'PUT',
@@ -244,11 +245,8 @@ test('an admin picks a channel of its own for scout reports, and can put them ba
 
   expect((await change(plain, { scoutChannelId: 'c' })).status).toBe(403)
   expect((await change(outsider, { scoutChannelId: 'c' })).status).toBe(403)
-  for (const unknown of [{ scoutChannelId: 'not-a-channel' }, { scoutChannelId: 7 }, {}, null]) {
+  for (const unknown of [{ scoutChannelId: 'not-a-channel' }, { scoutChannelId: 7 }, { scoutChannelId: null }, {}, null]) {
     expect((await change(admin, unknown)).status).toBe(400)
   }
   expect(await saved()).toBe('c2')
-
-  expect((await change(admin, { scoutChannelId: null })).status).toBe(204)
-  expect(await saved()).toBeNull()
 })

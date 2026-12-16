@@ -39,7 +39,13 @@ const createGroup = (user: { id: string }, guildId: string, gameworld: string, n
   app.request('/api/groups', {
     method: 'POST',
     headers: { cookie: sessions[user.id]!, 'content-type': 'application/json' },
-    body: JSON.stringify({ name, guildId, gameworld, defChannelId: `${guildId}-def` }),
+    body: JSON.stringify({
+      name,
+      guildId,
+      gameworld,
+      defChannelId: `${guildId}-def`,
+      scoutChannelId: `${guildId}-def`,
+    }),
   })
 const myGroups = async (user: { id: string }) =>
   (await (await get('/api/groups', user)).json()) as {
@@ -103,17 +109,20 @@ test('a member without the manage permission cannot create a group', async () =>
 
 test('refuses a gameworld address or channel that is not real', async () => {
   expect((await createGroup(admin, ALPHA, 'example.com')).status).toBe(400)
-  const res = await app.request('/api/groups', {
-    method: 'POST',
-    headers: { cookie: sessions[admin.id]!, 'content-type': 'application/json' },
-    body: JSON.stringify({
-      name: 'Group',
-      guildId: ALPHA,
-      gameworld: world(1),
-      defChannelId: `${BETA}-def`,
-    }),
-  })
-  expect(res.status).toBe(400)
+  const own = `${ALPHA}-def`
+  const other = `${BETA}-def`
+  for (const channels of [
+    { defChannelId: other, scoutChannelId: own },
+    { defChannelId: own, scoutChannelId: other },
+    { defChannelId: own },
+  ]) {
+    const res = await app.request('/api/groups', {
+      method: 'POST',
+      headers: { cookie: sessions[admin.id]!, 'content-type': 'application/json' },
+      body: JSON.stringify({ name: 'Group', guildId: ALPHA, gameworld: world(1), ...channels }),
+    })
+    expect(res.status).toBe(400)
+  }
 })
 
 test('one Discord server can hold a group per gameworld, but not two on the same one', async () => {

@@ -84,7 +84,7 @@ beforeAll(async () => {
   const [world] = await db.insert(gameworlds).values({ host, speed: 1 }).returning()
   const [group] = await db
     .insert(groups)
-    .values({ gameworldId: world!.id, name: 'Shield', discordGuildId: GUILD, defChannelId: 'c' })
+    .values({ gameworldId: world!.id, name: 'Shield', discordGuildId: GUILD, defChannelId: 'c', scoutChannelId: 'c' })
     .returning()
   groupId = group!.id
   const [leaderUser] = await db.select().from(users).where(eq(users.discordUserId, leader.id))

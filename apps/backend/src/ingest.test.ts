@@ -61,7 +61,7 @@ beforeAll(async () => {
   const [world] = await db.insert(gameworlds).values({ host, speed: 1 }).returning()
   const [group] = await db
     .insert(groups)
-    .values({ gameworldId: world!.id, name: 'Shield', discordGuildId: discord.guildId, defChannelId: 'c' })
+    .values({ gameworldId: world!.id, name: 'Shield', discordGuildId: discord.guildId, defChannelId: 'c', scoutChannelId: 'c' })
     .returning()
   groupId = group!.id
   for (const user of [member, sitter]) sessions[user.id] = await signIn(user)

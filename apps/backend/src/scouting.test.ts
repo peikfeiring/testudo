@@ -82,7 +82,7 @@ beforeAll(async () => {
   const [world] = await db.insert(gameworlds).values({ host, speed: 1 }).returning()
   const [group] = await db
     .insert(groups)
-    .values({ gameworldId: world!.id, name: 'Shield', discordGuildId: GUILD, defChannelId: 'c' })
+    .values({ gameworldId: world!.id, name: 'Shield', discordGuildId: GUILD, defChannelId: 'c', scoutChannelId: 'c' })
     .returning()
   groupId = group!.id
   const [leaderUser] = await db.select().from(users).where(eq(users.discordUserId, leader.id))
@@ -118,7 +118,7 @@ beforeAll(async () => {
 beforeEach(async () => {
   discord.sendScoutReport.mockReset().mockResolvedValue('message-1')
   await db.delete(scoutRequests).where(eq(scoutRequests.groupId, groupId))
-  await db.update(groups).set({ scoutChannelId: null }).where(eq(groups.id, groupId))
+  await db.update(groups).set({ scoutChannelId: 'c' }).where(eq(groups.id, groupId))
 })
 
 afterAll(async () => {
@@ -281,7 +281,7 @@ test('an empty village is said to have no troops', async () => {
   expect(message.embeds[0].description).toContain('**Troops:** none')
 })
 
-test('the report goes to the scouting channel once an admin has picked one', async () => {
+test('the report goes to the channel the group has for scout reports, not the one for def calls', async () => {
   await db.update(groups).set({ scoutChannelId: 'scouts' }).where(eq(groups.id, groupId))
   await ask(asker)
 

@@ -54,8 +54,8 @@ export async function createSignedInUser() {
       const worldId = Number(world.rows[0].id)
       worldIds.push(worldId)
       const group = await db.query(
-        `insert into groups (gameworld_id, name, discord_guild_id, def_channel_id)
-         values ($1, 'Sample Group', 'e2e', 'e2e') returning id`,
+        `insert into groups (gameworld_id, name, discord_guild_id, def_channel_id, scout_channel_id)
+         values ($1, 'Sample Group', 'e2e', 'e2e', 'e2e') returning id`,
         [worldId],
       )
       const groupId = Number(group.rows[0].id)

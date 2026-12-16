@@ -45,6 +45,7 @@ beforeAll(async () => {
       name: 'Shield',
       discordGuildId: GUILD,
       defChannelId: 'c',
+      scoutChannelId: 'c',
     })
     .returning()
   groupId = group!.id

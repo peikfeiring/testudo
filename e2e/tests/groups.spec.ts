@@ -50,7 +50,7 @@ test('somebody who may create groups goes straight to creating one', async ({ co
       }),
     )
     await context.route('**/api/discord/guilds/1/options', (route) =>
-      route.fulfill({ json: { channels: [{ id: '2', name: 'def' }] } }),
+      route.fulfill({ json: { channels: [{ id: '2', name: 'def' }, { id: '3', name: 'scouts' }] } }),
     )
     await context.route('**/api/groups', (route) =>
       route.fulfill({ json: { groups: [], conflicts: [] } }),
@@ -68,6 +68,7 @@ test('somebody who may create groups goes straight to creating one', async ({ co
     await expect(page.getByRole('heading', { name: 'New group' })).toBeVisible()
     await expect(page.getByLabel('Discord server')).toHaveValue('1')
     await expect(page.getByLabel('Channel for def calls')).toHaveValue('2')
+    await expect(page.getByLabel('Channel for scout reports')).toHaveValue('2')
     await page.getByRole('button', { name: 'Cancel' }).click()
     await expect(page.getByRole('heading', { name: '1 of 2 shields locked.' })).toBeVisible()
 

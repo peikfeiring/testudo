@@ -79,6 +79,7 @@ beforeAll(async () => {
       name: 'Shield',
       discordGuildId: `guild-${run}`,
       defChannelId: 'c',
+      scoutChannelId: 'c',
       travianAllianceId: WALL,
     })
     .returning()

@@ -68,7 +68,7 @@ beforeAll(async () => {
   worldId = world!.id
   const [group] = await db
     .insert(groups)
-    .values({ gameworldId: worldId, name: 'Shield', discordGuildId: `guild-${run}`, defChannelId: 'c' })
+    .values({ gameworldId: worldId, name: 'Shield', discordGuildId: `guild-${run}`, defChannelId: 'c', scoutChannelId: 'c' })
     .returning()
   groupId = group!.id
   for (const [user, role] of [[member, 'admin'], [leader, 'def_leader'], [other, 'member']] as const) {

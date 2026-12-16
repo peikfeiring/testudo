@@ -1,7 +1,6 @@
 import type { GroupSettings as Settings } from '@testudo/protocol'
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { ROLE_LABEL, type Group } from './Groups.tsx'
-import { Link } from './route.tsx'
 
 export function GroupSettings({ group, userId }: { group: Group; userId: number }) {
   const [settings, setSettings] = useState<Settings | null | undefined>()
@@ -89,9 +88,6 @@ export function GroupSettings({ group, userId }: { group: Group; userId: number 
   return (
     <>
       <header className="page-head">
-        <Link className="back" to={`/groups/${group.id}`}>
-          Dashboard
-        </Link>
         <h1 className="headline">Group settings</h1>
         <p className="lede">
           {settings === null

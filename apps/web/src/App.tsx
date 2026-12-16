@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Call } from './Call.tsx'
 import { Dashboard } from './Dashboard.tsx'
 import { Formation, type Shield } from './Formation.tsx'
@@ -14,6 +14,47 @@ import { Tools } from './Tools.tsx'
 type User = { id: number; discordUsername: string; canCreateGroups: boolean; isOwner: boolean }
 
 const CHOSEN_GROUP = 'testudo-group'
+
+// What belongs to the person and not to the group they are looking at, behind their name.
+function AccountMenu({ user, onSignOut }: { user: User; onSignOut: () => void }) {
+  const [open, setOpen] = useState(false)
+  const menu = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (!open) return
+    const closeOutside = (event: PointerEvent) => {
+      if (!menu.current?.contains(event.target as Node)) setOpen(false)
+    }
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setOpen(false)
+    }
+    document.addEventListener('pointerdown', closeOutside)
+    document.addEventListener('keydown', closeOnEscape)
+    return () => {
+      document.removeEventListener('pointerdown', closeOutside)
+      document.removeEventListener('keydown', closeOnEscape)
+    }
+  }, [open])
+
+  return (
+    <div className="account" ref={menu}>
+      <button
+        className="button-quiet button-small account-toggle"
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+      >
+        {user.discordUsername}
+      </button>
+      {open && (
+        <div className="account-menu" onClick={() => setOpen(false)}>
+          {user.canCreateGroups && <Link to="/groups/new">New group</Link>}
+          {user.isOwner && <Link to="/settings">Settings</Link>}
+          <button onClick={onSignOut}>Sign out</button>
+        </div>
+      )}
+    </div>
+  )
+}
 
 export function App() {
   const [user, setUser] = useState<User | null | undefined>(undefined)
@@ -73,6 +114,13 @@ export function App() {
       ? (withId(localStorage.getItem(CHOSEN_GROUP)) ?? groups?.[0])
       : undefined
 
+  const tab = groupPath?.[2] ?? ''
+  const tabs = [
+    ['', 'Dashboard'],
+    ['/tools', 'Tools'],
+    ...(group?.role === 'admin' ? [['/settings', 'Group settings']] : []),
+  ]
+
   function chooseGroup(id: string) {
     localStorage.setItem(CHOSEN_GROUP, id)
     go(`/groups/${id}`)
@@ -109,37 +157,20 @@ export function App() {
               ))}
             </select>
           ))}
-        {user && (
-          <div className="account">
-            <span className="account-name">{user.discordUsername}</span>
-            {user.canCreateGroups && (
-              <Link className="button-quiet button-small" to="/groups/new">
-                New group
-              </Link>
-            )}
-            {user.isOwner && (
-              <Link className="button-quiet button-small" to="/settings">
-                Settings
-              </Link>
-            )}
-            <button className="button-quiet button-small" onClick={signOut}>
-              Sign out
-            </button>
-          </div>
-        )}
+        {user && <AccountMenu user={user} onSignOut={() => void signOut()} />}
       </header>
 
-      {user && group && (!groupPath?.[2] || groupPath[2] === '/tools') && (
+      {user && group && tabs.some(([to]) => to === tab) && (
         <nav className="group-nav" aria-label="Pages">
-          <Link to={`/groups/${group.id}`} aria-current={groupPath?.[2] ? undefined : 'page'}>
-            Dashboard
-          </Link>
-          <Link
-            to={`/groups/${group.id}/tools`}
-            aria-current={groupPath?.[2] ? 'page' : undefined}
-          >
-            Tools
-          </Link>
+          {tabs.map(([to, label]) => (
+            <Link
+              key={to}
+              to={`/groups/${group.id}${to}`}
+              aria-current={to === tab ? 'page' : undefined}
+            >
+              {label}
+            </Link>
+          ))}
         </nav>
       )}
 

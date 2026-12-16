@@ -239,7 +239,8 @@ Status on 2026-12-16: built, and tried by the owner with a report of resources f
 Owner tasks:
 
 - [x] Save a scout report as the browser copies it.
-- [ ] Save a report of scouts who looked at defenses. It is not read yet.
+- [x] Save a report of scouts who looked at defenses. Saved on 2026-12-16, and read since.
+- [ ] Paste a report of defenses from the live game for a village with an open request for defenses, and see it posted in Discord.
 
 Built:
 
@@ -248,15 +249,17 @@ Built:
 - A village has one open request of each kind at a time.
 - A member says "I'll scout it" on a request, and the group sees who. One member at a time, and they can step back.
 - Whoever asked, def leaders and admins can cancel a request.
-- A pasted report of scouts who looked at a village's resources and troops is read: the village, its troops, its resources, its cranny and how many scouts went and died.
-- When the village has an open request for resources, the bot posts the report in Discord with a mention of whoever asked, and the request closes. A report on a village nobody asked about is sent nowhere, and so is a report of resources on a village with a request for defenses only.
+- A pasted report of scouts is read, of either kind: the village, its troops and how many scouts went and died, and then its resources and cranny, or the buildings the scouts saw with their levels.
+- When the village has an open request for what the report shows, the bot posts the report in Discord with a mention of whoever asked, and the request closes. A report on a village nobody asked about is sent nowhere, and so is a report of the one kind on a village with a request for the other only.
 - Only a report from after the request answers it. The report's date is in the time zone the game holds for the player, which it takes from their browser, so the web UI reads it in the browser's time zone.
 - The report is kept in Discord only. When it cannot be posted, the request stays open and the member is told to paste again.
 - Reports go to a scouting channel an admin picks in the group's settings, and to the def channel until one is picked.
 
 Known limits:
 
-- A report of defenses is not read, so nothing pasted answers a request for defenses. Whoever scouts tells the asker, who cancels the request. The form says so. It waits for the owner's saved report of defenses.
+- The one saved report of defenses shows a village with a rally point and nothing else. A village with a wall or a residence is taken to list them the same way, one building after the other. If it does not, the report is said to be unreadable and the problem is reported.
+- Nothing on a report says that it is one of scouts. A report of defenses is known by listing buildings with their levels and no resources. An attack with rams or catapults is taken not to look like that, which no saved page shows.
+- Buildings are named as the scout's game names them, so in the scout's language.
 - Units are named as the scout's game names them, so in the scout's language.
 - Only a date written as day.month.year is read, the one way a saved page shows. A report dated another way is reported as unreadable, which says when another way is in use.
 - A member who has set the game to another time zone than their browser's gets the report's time wrong by the difference.

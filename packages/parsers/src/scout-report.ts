@@ -1,5 +1,9 @@
 import { fieldOf, whole, type Coordinates } from './page.ts'
 
+// What the scouts look at beside the troops. The game sends them for one or the
+// other.
+export type ScoutKind = 'resources' | 'defenses'
+
 // What scouts found in a village, as their report says it.
 export type ScoutReport = {
   target: Coordinates
@@ -9,10 +13,20 @@ export type ScoutReport = {
   // The troops in the village, each kind under the name the page gives it, which is
   // in the player's language. Kinds of which there were none are left out.
   troops: { unit: string; count: number; lost: number }[]
-  resources: { lumber: number; clay: number; iron: number; crop: number }
-  // How much of each resource the village's crannies hide from a raid.
-  cranny: number
-}
+} & (
+  | {
+      kind: 'resources'
+      resources: { lumber: number; clay: number; iron: number; crop: number }
+      // How much of each resource the village's crannies hide from a raid.
+      cranny: number
+    }
+  | {
+      kind: 'defenses'
+      // The buildings the scouts saw, each as the page writes it: its name and level,
+      // in the player's language.
+      buildings: string[]
+    }
+)
 
 // A report lists troops as a table: a row of unit icons, a row of how many there
 // were and a row of how many died.
@@ -63,15 +77,22 @@ function instant(written: string | null | undefined) {
 const troopTables = (side: Element | null) =>
   [...(side?.querySelectorAll('table') ?? [])].filter((table) => table.querySelector('img.unit'))
 
-// Returns what the scouts found, or null for a page that is not a report of scouts
-// who looked at a village's resources and troops. A report of scouts who looked at
-// its defenses is not read yet: no saved page shows one.
+// Returns what the scouts found, or null for a page that is not a report of scouts.
 export function parseScoutReport(document: Document): ScoutReport | null {
   const report = document.querySelector('#reportWrapper')
   const found = report?.querySelector('.role.attacker table.additionalInformation')
-  // Only scouts see the cranny, type 23 of the game's buildings. A raid's report
-  // lists resources in the same place, as what was carried off.
-  if (!report || !found?.querySelector('i.building_small.type23')) return null
+  if (!report || !found) return null
+  // Nothing on the page says that it is a report of scouts, so what they found has
+  // to. Only scouts see the cranny, type 23 of the game's buildings: a raid's report
+  // lists resources in the same place, as what was carried off. And only scouts who
+  // looked at the defenses list buildings with no resources beside them.
+  const buildings = [...found.querySelectorAll('i.building_small + .value')]
+  const kind: ScoutKind | null = found.querySelector('i.building_small.type23')
+    ? 'resources'
+    : buildings.length > 0 && !found.querySelector('i.lumber')
+      ? 'defenses'
+      : null
+  if (!kind) return null
   const value = (icon: string) => whole(found.querySelector(`i.${icon} + .value`)?.textContent)
 
   const [sent, ...others] = troopTables(report.querySelector('.role.attacker'))
@@ -89,7 +110,7 @@ export function parseScoutReport(document: Document): ScoutReport | null {
     }
   }
 
-  return {
+  const seen = {
     target: fieldOf(report.querySelector('.role.defender .troopHeadline a.village')),
     at: instant(report.querySelector('.header .time')?.textContent),
     scouts: {
@@ -97,6 +118,21 @@ export function parseScoutReport(document: Document): ScoutReport | null {
       lost: scouts.reduce((sum, unit) => sum + unit.lost, 0),
     },
     troops: [...troops.values()],
+  }
+  if (kind === 'defenses') {
+    return {
+      ...seen,
+      kind,
+      buildings: buildings.map((building) => {
+        // The level stands apart in the text, and a building without one is not one.
+        whole(building.querySelector('b')?.textContent)
+        return building.textContent!.replace(/\s+/g, ' ').trim()
+      }),
+    }
+  }
+  return {
+    ...seen,
+    kind,
     resources: {
       lumber: value('lumber'),
       clay: value('clay'),

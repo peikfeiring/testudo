@@ -186,10 +186,7 @@ export function NewScoutRequest({ group }: { group: Group }) {
                   </option>
                 ))}
               </select>
-              <span className="field-hint">
-                Scouts look at one or the other. Testudo cannot read a report of defenses yet:
-                whoever scouts tells you what they found, and you cancel the request.
-              </span>
+              <span className="field-hint">Scouts look at one or the other.</span>
             </label>
             <label className="field">
               <span className="field-label">Note</span>

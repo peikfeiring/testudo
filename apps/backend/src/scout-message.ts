@@ -12,7 +12,6 @@ export function scoutReportMessage(
   report: ScoutReport,
   scoutedBy: string,
 ): { embeds: APIEmbed[] } {
-  const { resources } = report
   const troops = report.troops
     .map(
       ({ unit, count, lost }) =>
@@ -24,9 +23,13 @@ export function scoutReportMessage(
     request.village && `Village of ${escapeMarkdown(request.village.player)}`,
     `Scouted <t:${at}:R>, at <t:${at}:T> on <t:${at}:D>`,
     `**Troops:** ${troops || 'none'}`,
-    `**Resources:** ${amount(resources.lumber)} lumber, ${amount(resources.clay)} clay, ` +
-      `${amount(resources.iron)} iron, ${amount(resources.crop)} crop`,
-    `**Cranny:** hides ${amount(report.cranny)} of each`,
+    ...(report.kind === 'defenses'
+      ? [`**Defenses:** ${report.buildings.map((building) => escapeMarkdown(building)).join(', ')}`]
+      : [
+          `**Resources:** ${amount(report.resources.lumber)} lumber, ${amount(report.resources.clay)} clay, ` +
+            `${amount(report.resources.iron)} iron, ${amount(report.resources.crop)} crop`,
+          `**Cranny:** hides ${amount(report.cranny)} of each`,
+        ]),
     `**Scouts:** ${amount(report.scouts.sent)} sent, ${amount(report.scouts.lost)} lost`,
     request.note && `> ${escapeMarkdown(request.note.replace(/\s+/g, ' '))}`,
   ]

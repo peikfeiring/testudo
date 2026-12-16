@@ -64,8 +64,8 @@ async function loadRequests(where: SQL | undefined): Promise<ScoutRequest[]> {
 // Discord with a mention of whoever asked, and the request is closed. The report is
 // kept nowhere else, so the request stays open when it could not be posted. Only a
 // report from after the request answers it: an older one says what the village held
-// before anybody asked. The one report that is read is of resources, so it answers
-// a request for resources and not one for defenses.
+// before anybody asked. Scouts look at resources or at defenses, so a report answers
+// the request for what it shows and not the one for the other.
 export async function answerScoutRequest(
   groupId: number,
   scoutedBy: string,
@@ -77,12 +77,12 @@ export async function answerScoutRequest(
     eq(scoutRequests.targetY, report.target.y),
     isOpen,
   )
-  const forResources = and(onVillage, eq(scoutRequests.kind, 'resources'))
+  const ofKind = and(onVillage, eq(scoutRequests.kind, report.kind))
   const [request] = await loadRequests(
-    and(forResources, lt(scoutRequests.createdAt, new Date(report.at))),
+    and(ofKind, lt(scoutRequests.createdAt, new Date(report.at))),
   )
   if (!request) {
-    if ((await loadRequests(forResources)).length) return 'too_old'
+    if ((await loadRequests(ofKind)).length) return 'too_old'
     return (await loadRequests(onVillage)).length ? 'other_kind' : 'not_asked'
   }
   const [to] = await db

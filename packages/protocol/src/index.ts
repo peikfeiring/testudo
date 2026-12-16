@@ -1,4 +1,6 @@
-import type { OwnPlayer, ScoutReport, SentReinforcement } from '@testudo/parsers'
+import type { OwnPlayer, ScoutKind, ScoutReport, SentReinforcement } from '@testudo/parsers'
+
+export type { ScoutKind }
 
 // What the web UI sends to the backend after reading a game page that a member
 // copied in the game and pasted into Testudo. The page itself stays in the
@@ -76,10 +78,6 @@ export type DefCall = {
 }
 
 // A request to have a village scouted, as the dashboard lists it while it is open.
-// What the scouts are to look at beside the troops. The game sends them for one
-// or the other.
-export type ScoutKind = 'resources' | 'defenses'
-
 export type ScoutRequest = {
   id: number
   groupId: number

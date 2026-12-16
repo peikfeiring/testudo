@@ -30,6 +30,8 @@ const MAX_ARRIVES_IN_SECONDS = 30 * 24 * 60 * 60
 const MAX_UNITS = 10_000_000
 const MAX_TROOP_KINDS = 100
 const MAX_RESOURCES = 100_000_000
+// A village has fewer places to build on than this.
+const MAX_BUILDINGS = 50
 
 const isInt = (value: unknown): value is number => Number.isInteger(value)
 const isName = (value: unknown): value is string =>
@@ -78,8 +80,8 @@ const ISO_INSTANT = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/
 // A report cannot be from the future. A little is allowed for clocks that disagree.
 const CLOCK_SLACK_MS = 5 * 60 * 1000
 
-function isScoutReport(report: Partial<NonNullable<Capture['scoutReport']>> | null) {
-  const { target, scouts, troops, resources } = report ?? {}
+function isScoutReport(report: Record<string, any> | null) {
+  const { target, scouts, troops, resources, buildings } = report ?? {}
   if (
     !isAmong(target?.x, -MAX_COORDINATE, MAX_COORDINATE) ||
     !isAmong(target.y, -MAX_COORDINATE, MAX_COORDINATE) ||
@@ -87,13 +89,20 @@ function isScoutReport(report: Partial<NonNullable<Capture['scoutReport']>> | nu
     !ISO_INSTANT.test(report!.at) ||
     !(Date.parse(report!.at) <= Date.now() + CLOCK_SLACK_MS) ||
     !isAmong(scouts?.sent, 1, MAX_UNITS) ||
-    !isAmong(scouts.lost, 0, scouts.sent) ||
-    !isAmong(report!.cranny, 0, MAX_RESOURCES)
+    !isAmong(scouts.lost, 0, scouts.sent)
   ) {
     return false
   }
-  for (const kind of ['lumber', 'clay', 'iron', 'crop'] as const) {
-    if (!isAmong(resources?.[kind], 0, MAX_RESOURCES)) return false
+  if (report!.kind === 'defenses') {
+    const seen = Array.isArray(buildings) && buildings.length > 0 && buildings.length <= MAX_BUILDINGS
+    if (!seen || !buildings.every(isName)) return false
+  } else if (report!.kind === 'resources') {
+    if (!isAmong(report!.cranny, 0, MAX_RESOURCES)) return false
+    for (const resource of ['lumber', 'clay', 'iron', 'crop']) {
+      if (!isAmong(resources?.[resource], 0, MAX_RESOURCES)) return false
+    }
+  } else {
+    return false
   }
   if (!Array.isArray(troops) || troops.length > MAX_TROOP_KINDS) return false
   return troops.every(

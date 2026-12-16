@@ -76,7 +76,19 @@ test('somebody who may create groups goes straight to creating one', async ({ co
     await user.joinGroup(context)
     await page.reload()
     await expect(page.getByRole('heading', { name: 'Sample Group' })).toBeVisible()
-    await page.getByRole('banner').getByRole('link', { name: 'New group' }).click()
+
+    // What is the person's own is behind their name, out of the way of the group's pages.
+    const banner = page.getByRole('banner')
+    const account = banner.getByRole('button', { name: user.username })
+    await expect(banner.getByRole('link', { name: 'New group' })).toBeHidden()
+    await expect(banner.getByRole('button', { name: 'Sign out' })).toBeHidden()
+    await account.click()
+    await expect(banner.getByRole('button', { name: 'Sign out' })).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(banner.getByRole('button', { name: 'Sign out' })).toBeHidden()
+    await account.click()
+    await banner.getByRole('link', { name: 'New group' }).click()
+    await expect(banner.getByRole('link', { name: 'New group' })).toBeHidden()
     await expect(page.getByRole('heading', { name: 'New group' })).toBeVisible()
     await expect(page.getByLabel('Discord server')).toHaveValue('1')
   } finally {

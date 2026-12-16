@@ -200,8 +200,9 @@ export function Dashboard({
         <section className="section">
           <h2 className="section-title">Villages under attack</h2>
           <p className="section-hint">
-            As the game showed it on the last page each player sent. An attack that has landed
-            stays listed until that player sends a page again.
+            As the game showed it on the last page each player sent. A village leaves the list
+            when the attacks its rally point showed have landed. One whose rally point was not
+            sent stays listed until that player sends a page again.
           </p>
           <div className="card">
             <ul className="rows">

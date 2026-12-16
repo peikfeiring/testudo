@@ -28,6 +28,7 @@ import {
   defCalls,
   gameworlds,
   groups,
+  incomingAttacks,
   mapPlayers,
   mapVillages,
   memberships,
@@ -162,6 +163,16 @@ export const groupRoutes = new Hono<{ Variables: { user: SessionUser } }>()
             eq(villages.groupId, group.id),
             eq(villages.underAttack, true),
             gt(villages.attacksReadAt, new Date(Date.now() - ATTACKS_FRESH_MS)),
+            // The mark stays as the last page left it. When the attacks its rally
+            // point showed have all landed since then, the mark is out of date. One
+            // read after the last of them landed tells of attacks not seen here.
+            sql`coalesce((
+              select max(${incomingAttacks.landingAt}) not between ${villages.attacksReadAt} and now()
+              from ${incomingAttacks}
+              where ${incomingAttacks.groupId} = ${villages.groupId}
+                and ${incomingAttacks.targetX} = ${villages.x}
+                and ${incomingAttacks.targetY} = ${villages.y}
+            ), true)`,
           ),
         )
         .orderBy(desc(villages.attacksReadAt), villages.name)

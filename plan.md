@@ -206,7 +206,7 @@ Web UI:
 
 - Onboarding: sign in with Discord, be in a group, paste a first game page.
 - An owner-only page for granting and removing the right to create groups.
-- Group creation: an admin adds the bot to their Discord server, then picks that server, the gameworld, and the def channel. Roles are given afterwards, on the group's settings page.
+- Group creation: an admin adds the bot to their Discord server, then picks that server, the gameworld, and the channels for def calls and for scout reports. Roles are given afterwards, on the group's settings page.
 - A dashboard per group as the main page, with a group selector at the top: the drafts and open calls, and the alliance's status (members, synced accounts, how much of the alliance on the map is synced). Only def leaders and admins get the status, and only while a player of the alliance is still missing.
 - A settings page per group for its admins: the group's alliance, the def channel, how near a defender must be to be pinged, who has which role and who is a defender.
 - On the dashboard, the villages under attack: those whose attack count, read from the village list on a pasted page, was above zero within the last day, each with how old that reading is and a link to call for defense or to the call already out.
@@ -265,7 +265,7 @@ Built:
 - When the village has an open request for what the report shows, the bot posts the report in Discord with a mention of whoever asked, and the request closes. A report on a village nobody asked about is sent nowhere, and so is a report of the one kind on a village with a request for the other only.
 - Only a report from after the request answers it. The report's date is in the time zone the game holds for the player, which it takes from their browser, so the web UI reads it in the browser's time zone.
 - The report is kept in Discord only. When it cannot be posted, the request stays open and the member is told to paste again.
-- Reports go to a scouting channel an admin picks in the group's settings, and to the def channel until one is picked.
+- Reports go to the group's channel for scout reports, picked when the group is created like the one for def calls, and changed in its settings.
 
 Known limits:
 

@@ -447,9 +447,7 @@ export const groupRoutes = new Hono<{ Variables: { user: SessionUser } }>()
     if (group.role !== 'admin') return c.json({ error: NOT_ADMIN }, 403)
     const body = (await c.req.json().catch(() => null)) as Record<string, unknown> | null
     const scoutChannelId = body?.scoutChannelId
-    // Null puts scout reports back in the channel for def calls.
     const channelIsKnown =
-      scoutChannelId === null ||
       scoutChannelId === group.scoutChannelId ||
       guildOptions(group.guildId)?.channels.some((channel) => channel.id === scoutChannelId)
     if (!channelIsKnown) {
@@ -457,7 +455,7 @@ export const groupRoutes = new Hono<{ Variables: { user: SessionUser } }>()
     }
     await db
       .update(groups)
-      .set({ scoutChannelId: scoutChannelId as string | null })
+      .set({ scoutChannelId: scoutChannelId as string })
       .where(eq(groups.id, group.id))
     return c.body(null, 204)
   })
@@ -531,6 +529,7 @@ export const groupRoutes = new Hono<{ Variables: { user: SessionUser } }>()
     const name = text('name')
     const guildId = text('guildId')
     const defChannelId = text('defChannelId')
+    const scoutChannelId = text('scoutChannelId')
     const host = text('gameworld')
     const gameworld = URL.canParse(host)
       ? gameworldFromUrl(host)
@@ -544,8 +543,9 @@ export const groupRoutes = new Hono<{ Variables: { user: SessionUser } }>()
       )
     }
     if (!(await canManage(guildId, user))) return c.json({ error: NOT_MANAGER }, 403)
-    if (!guildOptions(guildId)?.channels.some((channel) => channel.id === defChannelId)) {
-      return c.json({ error: 'Pick a channel from that Discord server.' }, 400)
+    const channels = guildOptions(guildId)?.channels ?? []
+    if (![defChannelId, scoutChannelId].every((id) => channels.some((channel) => channel.id === id))) {
+      return c.json({ error: 'Pick the channels from that Discord server.' }, 400)
     }
 
     const [world] = await db
@@ -567,6 +567,7 @@ export const groupRoutes = new Hono<{ Variables: { user: SessionUser } }>()
         name,
         discordGuildId: guildId,
         defChannelId,
+        scoutChannelId,
       })
       .returning({ id: groups.id })
 

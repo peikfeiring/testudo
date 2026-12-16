@@ -164,18 +164,22 @@ function CreateGroup({ onCreated }: { onCreated: (groupId: number) => void }) {
           <span className="field-label">Group name</span>
           <input name="name" required />
         </label>
-        {options && (
-          <label className="field">
-            <span className="field-label">Channel for def calls</span>
-            <select name="defChannelId" required>
-              {options.channels.map((channel) => (
-                <option key={channel.id} value={channel.id}>
-                  #{channel.name}
-                </option>
-              ))}
-            </select>
-          </label>
-        )}
+        {options &&
+          [
+            ['defChannelId', 'Channel for def calls'],
+            ['scoutChannelId', 'Channel for scout reports'],
+          ].map(([name, label]) => (
+            <label key={name} className="field">
+              <span className="field-label">{label}</span>
+              <select name={name} required>
+                {options.channels.map((channel) => (
+                  <option key={channel.id} value={channel.id}>
+                    #{channel.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ))}
         {error && (
           <p className="error" role="alert">
             {error}

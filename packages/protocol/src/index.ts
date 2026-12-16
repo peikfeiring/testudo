@@ -129,8 +129,8 @@ export type GroupSettings = {
   // a defender's village may be for them to be pinged.
   defChannelId: string
   pingDistance: number
-  // Where the bot posts scout reports. Null: in the channel for def calls.
-  scoutChannelId: string | null
+  // Where the bot posts scout reports.
+  scoutChannelId: string
   // The text channels of the group's Discord server. Null while the bot cannot see it.
   channels: { id: string; name: string }[] | null
   // Everyone in the group who has signed in or answered a call.

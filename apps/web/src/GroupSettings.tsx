@@ -52,7 +52,7 @@ export function GroupSettings({ group, userId }: { group: Group; userId: number 
       method: 'PUT',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({
-        scoutChannelId: new FormData(event.currentTarget).get('scoutChannelId') || null,
+        scoutChannelId: new FormData(event.currentTarget).get('scoutChannelId'),
       }),
     })
     setSaved(res.ok ? 'scouting' : null)
@@ -211,8 +211,7 @@ export function GroupSettings({ group, userId }: { group: Group; userId: number 
             <div className="card-body">
               <label className="field field-last">
                 <span className="field-label">Channel for scout reports</span>
-                <select name="scoutChannelId" defaultValue={settings.scoutChannelId ?? ''}>
-                  <option value="">The channel for def calls</option>
+                <select name="scoutChannelId" defaultValue={settings.scoutChannelId}>
                   {settings.channels.map((channel) => (
                     <option key={channel.id} value={channel.id}>
                       #{channel.name}

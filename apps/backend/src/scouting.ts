@@ -87,7 +87,7 @@ export async function answerScoutRequest(
   }
   const [to] = await db
     .select({
-      channelId: sql<string>`coalesce(${groups.scoutChannelId}, ${groups.defChannelId})`,
+      channelId: groups.scoutChannelId,
       askedBy: users.discordUserId,
     })
     .from(groups)

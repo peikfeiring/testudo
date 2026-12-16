@@ -123,8 +123,7 @@ export const groups = pgTable(
     // A new call pings the defenders who have a village within this many fields of
     // the attacked one.
     pingDistance: smallint().notNull().default(30),
-    // Where scout reports are posted. Null: in the def channel.
-    scoutChannelId: text(),
+    scoutChannelId: text().notNull(),
     // The Travian alliance the group plays as, chosen by an admin. Its size on the
     // map is what "how much of the alliance uses Testudo" is measured against.
     travianAllianceId: integer(),

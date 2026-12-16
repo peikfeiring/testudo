@@ -27,7 +27,8 @@ export function Privacy() {
             </li>
             <li>
               From the rally point, the reinforcements you have on their way: from where, to where,
-              which troops and when they arrive.
+              which troops and when they arrive. And the attacks on their way to the village: from
+              where and when they land.
             </li>
             <li>
               From a scout report: the village scouted, the time, the troops there, its resources

@@ -1,6 +1,6 @@
 import { gameworldFromUrl } from '@testudo/parsers'
 import type { Capture, IngestResult, Parser, ParserFailure } from '@testudo/protocol'
-import { and, eq, gte, inArray, notInArray, or, sql } from 'drizzle-orm'
+import { and, eq, gt, gte, inArray, notInArray, or, sql } from 'drizzle-orm'
 import { Hono } from 'hono'
 import { sessionUser } from './auth.ts'
 import { publishCall } from './calls.ts'
@@ -11,6 +11,7 @@ import {
   defCalls,
   gameworlds,
   groups,
+  incomingAttacks,
   mapVillages,
   memberships,
   parserFailures,
@@ -24,6 +25,7 @@ import { arrivalTime, upkeepOf } from './units.ts'
 const MAX_VILLAGES = 500
 const MAX_NAME = 100
 const MAX_REINFORCEMENTS = 200
+const MAX_ATTACKS = 500
 const MAX_COORDINATE = 400
 const MAX_ARRIVES_IN_SECONDS = 30 * 24 * 60 * 60
 const MAX_UNITS = 10_000_000
@@ -75,6 +77,27 @@ function areReinforcements(sent: unknown, own: Capture['ownPlayer']) {
   return true
 }
 
+// An attack is listed in the rally point of the village it is going to, so a target
+// that is not one of the account's villages was misread.
+function areAttacks(attacks: unknown, own: Capture['ownPlayer']) {
+  if (!Array.isArray(attacks) || attacks.length > MAX_ATTACKS) return false
+  for (const one of attacks as Partial<NonNullable<Capture['attacks']>[number]>[]) {
+    const { origin, target } = one ?? {}
+    if (!own.villages.some((village) => village.x === target?.x && village.y === target.y)) {
+      return false
+    }
+    if (
+      !isAmong(origin?.x, -MAX_COORDINATE, MAX_COORDINATE) ||
+      !isAmong(origin.y, -MAX_COORDINATE, MAX_COORDINATE) ||
+      !isAmong(one.arrivesIn, 0, MAX_ARRIVES_IN_SECONDS) ||
+      !isAmong(one.arrivesPastHour, 0, 3599)
+    ) {
+      return false
+    }
+  }
+  return true
+}
+
 const ISO_INSTANT = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/
 // A report cannot be from the future. A little is allowed for clocks that disagree.
 const CLOCK_SLACK_MS = 5 * 60 * 1000
@@ -117,14 +140,17 @@ function readCapture(body: unknown): Capture | { malformed: Parser } {
     return { malformed: 'ownPlayer' }
   }
   if (!isOwnPlayer(capture.ownPlayer)) return { malformed: 'ownPlayer' }
-  const { gameworld, ownPlayer, reinforcements, scoutReport } = capture as Capture
+  const { gameworld, ownPlayer, reinforcements, attacks, scoutReport } = capture as Capture
   if (reinforcements !== undefined && !areReinforcements(reinforcements, ownPlayer)) {
     return { malformed: 'outgoingReinforcements' }
+  }
+  if (attacks !== undefined && !areAttacks(attacks, ownPlayer)) {
+    return { malformed: 'incomingAttacks' }
   }
   if (scoutReport !== undefined && !isScoutReport(scoutReport)) {
     return { malformed: 'scoutReport' }
   }
-  return { gameworld, ownPlayer, reinforcements, scoutReport }
+  return { gameworld, ownPlayer, reinforcements, attacks, scoutReport }
 }
 
 // Short, plain values only: a report says where a parser failed, never what was on the page.
@@ -213,6 +239,7 @@ export const ingest = new Hono()
   if (!onMap) return c.json<IngestResult>({ synced: false, reason: 'account_not_on_map' })
 
   const callsToUpdate = new Set<number>()
+  const drafts = new Set<number>()
   await db.transaction(async (tx) => {
     const [account] = await tx
       .insert(accounts)
@@ -320,6 +347,86 @@ export const ingest = new Hono()
         .returning({ defCallId: reinforcements.defCallId })
       if (changed?.defCallId) callsToUpdate.add(changed.defCallId)
     }
+
+    const alikeAttacks = new Map<string, number>()
+    for (const { origin, target, arrivesIn, arrivesPastHour } of capture.attacks ?? []) {
+      const landingAt = arrivalTime(readAt, arrivesIn, arrivesPastHour)
+      const journey = [origin.x, origin.y, target.x, target.y, landingAt.getTime()].join()
+      const wave = alikeAttacks.get(journey) ?? 0
+      alikeAttacks.set(journey, wave + 1)
+      const [known] = await tx
+        .select({ id: defCalls.id, status: defCalls.status })
+        .from(incomingAttacks)
+        .innerJoin(defCalls, eq(defCalls.id, incomingAttacks.defCallId))
+        .where(
+          and(
+            eq(incomingAttacks.groupId, group.id),
+            eq(incomingAttacks.targetX, target.x),
+            eq(incomingAttacks.targetY, target.y),
+            eq(incomingAttacks.originX, origin.x),
+            eq(incomingAttacks.originY, origin.y),
+            eq(incomingAttacks.landingAt, landingAt),
+            eq(incomingAttacks.wave, wave),
+          ),
+        )
+      // Whoever cancelled a call has said that its attacks need none, so those stay
+      // with it. An attack that outlasted its call is still on its way and needs one.
+      if (known && known.status !== 'landed') {
+        if (known.status === 'draft') drafts.add(known.id)
+        continue
+      }
+
+      await tx
+        .insert(defCalls)
+        .values({ groupId: group.id, targetX: target.x, targetY: target.y, landingAt })
+        .onConflictDoNothing({
+          target: [defCalls.groupId, defCalls.targetX, defCalls.targetY],
+          where: sql`status in ('draft', 'open')`,
+        })
+      const [call] = await tx
+        .select({ id: defCalls.id, status: defCalls.status })
+        .from(defCalls)
+        .where(
+          and(
+            eq(defCalls.groupId, group.id),
+            eq(defCalls.targetX, target.x),
+            eq(defCalls.targetY, target.y),
+            inArray(defCalls.status, ['draft', 'open']),
+          ),
+        )
+      await tx
+        .insert(incomingAttacks)
+        .values({
+          groupId: group.id,
+          defCallId: call!.id,
+          targetX: target.x,
+          targetY: target.y,
+          originX: origin.x,
+          originY: origin.y,
+          landingAt,
+          wave,
+        })
+        .onConflictDoUpdate({
+          target: [
+            incomingAttacks.groupId,
+            incomingAttacks.targetX,
+            incomingAttacks.targetY,
+            incomingAttacks.originX,
+            incomingAttacks.originY,
+            incomingAttacks.landingAt,
+            incomingAttacks.wave,
+          ],
+          set: { defCallId: call!.id },
+        })
+      if (call!.status !== 'draft') continue
+      drafts.add(call!.id)
+      // A draft lands when the first of its attacks does. An open call keeps the
+      // time it was posted with.
+      await tx
+        .update(defCalls)
+        .set({ landingAt })
+        .where(and(eq(defCalls.id, call!.id), gt(defCalls.landingAt, landingAt)))
+    }
   })
   for (const callId of callsToUpdate) await publishCall(callId)
   const scoutReport =
@@ -330,5 +437,6 @@ export const ingest = new Hono()
     group: group.name,
     account: ownPlayer.name,
     scoutReport,
+    drafts: drafts.size > 0 ? [...drafts] : undefined,
   })
 })

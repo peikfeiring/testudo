@@ -1,4 +1,9 @@
-import { parseOutgoingReinforcements, parseOwnPlayer, parseScoutReport } from '@testudo/parsers'
+import {
+  parseIncomingAttacks,
+  parseOutgoingReinforcements,
+  parseOwnPlayer,
+  parseScoutReport,
+} from '@testudo/parsers'
 import type { Capture, IngestResult, Parser, ParserFailure } from '@testudo/protocol'
 
 // Set by the build: the day the web UI, and with it the parsers, was built.
@@ -15,8 +20,11 @@ export type Pasted =
       result: IngestResult
       villages: number
       reinforcements: number
+      attacks: number
       // The account was read but the troops on the page were not.
       troopsUnread: boolean
+      // Nor were the attacks on their way to the village.
+      attacksUnread: boolean
       // Nor was the scout report that the page is.
       scoutReportUnread: boolean
     }
@@ -59,6 +67,8 @@ export async function sendPastedPage(html: string, gameworld: string): Promise<P
     parseOutgoingReinforcements(document),
   )
   if (reinforcements?.length) capture.reinforcements = reinforcements
+  const attacks = await read('incomingAttacks', () => parseIncomingAttacks(document))
+  if (attacks?.length) capture.attacks = attacks
   const scoutReport = await read('scoutReport', () => parseScoutReport(document))
   if (scoutReport) capture.scoutReport = scoutReport
 
@@ -77,7 +87,9 @@ export async function sendPastedPage(html: string, gameworld: string): Promise<P
     result: await res.json(),
     villages: ownPlayer.villages.length,
     reinforcements: reinforcements?.length ?? 0,
+    attacks: attacks?.length ?? 0,
     troopsUnread: reinforcements === undefined,
+    attacksUnread: attacks === undefined,
     scoutReportUnread: scoutReport === undefined,
   }
 }

@@ -125,13 +125,23 @@ Acceptance criteria:
 
 Phase 1 delivers one complete loop: an attack is seen, a call goes out in Discord, members send troops, and the call tracks itself to a close. Nothing outside that loop belongs in this phase.
 
-Status on 2026-12-08: calls made by hand work from start to finish. A member creates a call in the web UI, the bot posts it and keeps the message current, members answer and log sent troops from Discord or the web UI, and the call closes at landing time. Troops a member sends are read from their rally point, when they paste that page into Testudo, and counted on the call as verified. The count of attacks on their way to a village is not read from a pasted page yet, so the villages under attack on the dashboard stay empty. Not built yet: the parser for incoming attacks and the drafts made from them.
+Status on 2026-12-16: the whole loop is built. A member creates a call in the web UI, the bot posts it and keeps the message current, members answer and log sent troops from Discord or the web UI, and the call closes at landing time. Troops a member sends are read from their rally point, when they paste that page into Testudo, and counted on the call as verified. Any pasted page says which of the player's villages are under attack, and those show on the dashboard. A pasted rally point gives the attacks on their way to its village, and they make a draft that the attacked player, a def leader or an admin opens by saying how much defense is needed, or dismisses.
+
+What the attack reading rests on, and where it stops:
+
+- One saved page, with one raid on its way. A normal attack is assumed to be listed the same way under its own name, and no saved page shows one yet.
+- The rally point of a village lists the attacks on that village only, so a player under attack in three villages pastes three rally points.
+- The village list marks a village as under attack and does not say by how many, so the dashboard shows the mark and not a count.
+- The page does not say which troops are coming. A call shows where each attack comes from and when it lands.
+- A draft lands when the first of its attacks does. Attacks still on their way after that make a new draft the next time the rally point is pasted. So do new attacks on a village whose draft was dismissed, while the dismissed attacks stay dismissed.
+- A draft is the village's one call in progress, so a call by hand for that village is refused while it waits. A member who is neither the attacked player nor a leader can then only wait for one of them. Decide whether any member should be able to open a draft.
 
 ### Carried over from phase 0
 
 Owner tasks:
 
-- [ ] Save a rally point page showing an incoming attack. The parser for attacks cannot be written without it.
+- [x] Save a rally point page showing an incoming attack. The parser for attacks cannot be written without it.
+- [ ] Paste a live rally point with an attack on its way, and open the draft it makes. A normal attack, not a raid, would show whether those are read too.
 - [x] Save a rally point page showing an outgoing reinforcement.
 - [ ] Turn on server backups before the alliance runs real calls.
 
@@ -173,7 +183,7 @@ Saved game pages hold the owner's account details and stay out of the repository
 Reading pasted pages, in the web UI:
 
 - A box on the dashboard that takes a pasted game page and says what was read from it.
-- Parse the rally point's incoming attacks and outgoing reinforcements, and the village list in the sidebar. The number of attacks on their way to each village waits for a saved page that shows how the village list marks an attack.
+- Parse the rally point's incoming attacks and outgoing reinforcements, and the village list in the sidebar with its mark on a village under attack.
 - Report a parser that cannot read a page: which parser, what kind of page by the names its own markup gives it, the name of the error and the day the web UI was built. Nothing from the page itself. The owner sees the reports, counted, on the settings page.
 
 Backend:

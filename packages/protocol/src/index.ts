@@ -1,23 +1,30 @@
-import type { OwnPlayer, ScoutKind, ScoutReport, SentReinforcement } from '@testudo/parsers'
+import type {
+  IncomingAttack,
+  OwnPlayer,
+  ScoutKind,
+  ScoutReport,
+  SentReinforcement,
+} from '@testudo/parsers'
 
 export type { ScoutKind }
 
 // What the web UI sends to the backend after reading a game page that a member
 // copied in the game and pasted into Testudo. The page itself stays in the
 // browser. Every page names the account and its villages. The reinforcements on
-// their way out of a village are there when the page showed any, which the rally
-// point does. What scouts found is there when the page was their report. A pasted
-// page does not say which gameworld it is from, so that is the gameworld of the
-// group it was pasted into.
+// their way out of a village and the attacks on their way to it are there when the
+// page showed any, which the rally point does. What scouts found is there when the
+// page was their report. A pasted page does not say which gameworld it is from, so
+// that is the gameworld of the group it was pasted into.
 export type Capture = {
   gameworld: string
   ownPlayer: OwnPlayer
   reinforcements?: SentReinforcement[]
+  attacks?: IncomingAttack[]
   scoutReport?: ScoutReport
 }
 
 // The parts of a capture, by the name of the parser that reads each.
-export type Parser = 'ownPlayer' | 'outgoingReinforcements' | 'scoutReport'
+export type Parser = 'ownPlayer' | 'outgoingReinforcements' | 'incomingAttacks' | 'scoutReport'
 
 // What became of a pasted scout report: posted in Discord for whoever asked for the
 // village to be scouted, not posted because nobody asked, because what they asked
@@ -27,7 +34,15 @@ export type Parser = 'ownPlayer' | 'outgoingReinforcements' | 'scoutReport'
 export type ScoutReportOutcome = 'posted' | 'not_asked' | 'other_kind' | 'too_old' | 'not_posted'
 
 export type IngestResult =
-  | { synced: true; group: string; account: string; scoutReport?: ScoutReportOutcome }
+  | {
+      synced: true
+      group: string
+      account: string
+      scoutReport?: ScoutReportOutcome
+      // The calls that hold attacks from the page and wait for somebody to say how
+      // much defense is needed.
+      drafts?: number[]
+    }
   | { synced: false; reason: 'no_group' | 'account_not_on_map' }
 
 // What the web UI sends when a parser could not read a pasted game page, so that a
@@ -53,7 +68,9 @@ export type ParserFailureReport = ParserFailure & {
   lastSeenAt: string
 }
 
-// A def call as the web UI and the Discord message show it.
+// A def call as the web UI and the Discord message show it. A draft is made from
+// the attacks a pasted rally point showed, and nobody is told of it until somebody
+// who may says how much defense is needed, which opens it.
 export type DefCall = {
   id: number
   groupId: number
@@ -75,6 +92,14 @@ export type DefCall = {
     verified: boolean
   }[]
   pledges: { userId: number; user: string; response: 'sending' | 'cant_help' }[]
+  // The attacks on the village that a pasted rally point showed, first to land first.
+  attacks: {
+    x: number
+    y: number
+    // The village they come from, as the map import has it.
+    village: { name: string; player: string } | null
+    landingAt: string
+  }[]
 }
 
 // A request to have a village scouted, as the dashboard lists it while it is open.

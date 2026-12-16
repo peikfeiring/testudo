@@ -49,13 +49,20 @@ function pastedText(pasted: Pasted, gameworld: string) {
     : result.scoutReport
       ? SCOUT_REPORT[result.scoutReport]
       : ''
-  return `Read ${account}: ${plural(pasted.villages, 'village')}${troops}.${scouted}`
+  const attacks = pasted.attacksUnread
+    ? ' The attacks on the page could not be read, and the problem was reported.'
+    : pasted.attacks > 0
+      ? ` ${plural(pasted.attacks, 'attack')} on the village ${pasted.attacks === 1 ? 'is' : 'are'} on the way.` +
+        (result.drafts ? ' Nobody has called for defense yet.' : '')
+      : ''
+  return `Read ${account}: ${plural(pasted.villages, 'village')}${troops}.${scouted}${attacks}`
 }
 
 // Travian forbids any tool to read the game itself, in the browser or out of it.
 // What it allows is that the player copies a page and pastes it into a tool.
 function SendPage({ group, onSent }: { group: Group; onSent: () => void }) {
   const [said, setSaid] = useState('')
+  const [drafts, setDrafts] = useState<number[]>([])
 
   async function pasted(event: ClipboardEvent<HTMLTextAreaElement>) {
     event.preventDefault()
@@ -63,7 +70,10 @@ function SendPage({ group, onSent }: { group: Group; onSent: () => void }) {
     const html =
       event.clipboardData.getData('text/html') || event.clipboardData.getData('text/plain')
     setSaid('Reading')
-    setSaid(pastedText(await sendPastedPage(html, group.gameworld), group.gameworld))
+    setDrafts([])
+    const sent = await sendPastedPage(html, group.gameworld)
+    setSaid(pastedText(sent, group.gameworld))
+    if (sent.outcome === 'sent' && sent.result.synced) setDrafts(sent.result.drafts ?? [])
     onSent()
   }
 
@@ -73,7 +83,8 @@ function SendPage({ group, onSent }: { group: Group; onSent: () => void }) {
       <p className="section-hint">
         Travian lets no tool read the game, so you bring the page here. {COPY_AGAIN} Any page
         brings your villages up to date. The rally point's overview also brings the troops you
-        have on their way, and a scout report answers the scouting request for its village.
+        have on their way and the attacks on their way to the village, and a scout report
+        answers the scouting request for its village.
       </p>
       <div className="card">
         <div className="card-body">
@@ -89,6 +100,11 @@ function SendPage({ group, onSent }: { group: Group; onSent: () => void }) {
           <p className="paste-said" role="status">
             {said}
           </p>
+          {drafts.map((callId) => (
+            <Link key={callId} className="button button-small section-actions" to={`/calls/${callId}`}>
+              Call for defense
+            </Link>
+          ))}
         </div>
       </div>
     </section>
@@ -207,6 +223,10 @@ export function Dashboard({
                     >
                       Call for defense
                     </Link>
+                  ) : calls?.find((call) => call.id === attacked.callId)?.status === 'draft' ? (
+                    <Link className="button button-small" to={`/calls/${attacked.callId}`}>
+                      Call for defense
+                    </Link>
                   ) : (
                     <Link className="link" to={`/calls/${attacked.callId}`}>
                       Open call
@@ -275,7 +295,18 @@ export function Dashboard({
                     <span className="row-meta">
                       lands in <Countdown to={call.landingAt} />
                     </span>
-                    <Progress call={call} />
+                    {call.status === 'draft' ? (
+                      <span className="progress">
+                        <span className="progress-text">
+                          {plural(call.attacks.length, 'attack')} seen
+                        </span>
+                        <span className="tag" data-alarm="true">
+                          Not called yet
+                        </span>
+                      </span>
+                    ) : (
+                      <Progress call={call} />
+                    )}
                   </Link>
                 </li>
               ))}

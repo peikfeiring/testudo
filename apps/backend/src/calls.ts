@@ -8,6 +8,7 @@ import {
   accountUsers,
   defCalls,
   groups,
+  incomingAttacks,
   mapVillages,
   memberships,
   pledges,
@@ -82,6 +83,27 @@ export async function loadCalls(where: SQL | undefined): Promise<DefCall[]> {
     .innerJoin(users, eq(users.id, pledges.userId))
     .where(inArray(pledges.defCallId, callIds))
     .orderBy(pledges.createdAt)
+  const coming = await db
+    .select({
+      defCallId: incomingAttacks.defCallId,
+      x: incomingAttacks.originX,
+      y: incomingAttacks.originY,
+      villageName: mapVillages.name,
+      playerName: mapVillages.playerName,
+      landingAt: incomingAttacks.landingAt,
+    })
+    .from(incomingAttacks)
+    .innerJoin(groups, eq(groups.id, incomingAttacks.groupId))
+    .leftJoin(
+      mapVillages,
+      and(
+        eq(mapVillages.gameworldId, groups.gameworldId),
+        eq(mapVillages.x, incomingAttacks.originX),
+        eq(mapVillages.y, incomingAttacks.originY),
+      ),
+    )
+    .where(inArray(incomingAttacks.defCallId, callIds))
+    .orderBy(incomingAttacks.landingAt, incomingAttacks.wave, incomingAttacks.id)
 
   return calls.map(({ villageName, playerName, landingAt, ...call }) => {
     const mine = sent.filter((row) => row.defCallId === call.id)
@@ -96,6 +118,14 @@ export async function loadCalls(where: SQL | undefined): Promise<DefCall[]> {
       pledges: answers
         .filter((row) => row.defCallId === call.id)
         .map(({ defCallId: _, ...row }) => row),
+      attacks: coming
+        .filter((row) => row.defCallId === call.id)
+        .map((row) => ({
+          x: row.x,
+          y: row.y,
+          village: row.villageName === null ? null : { name: row.villageName, player: row.playerName! },
+          landingAt: row.landingAt.toISOString(),
+        })),
     }
   })
 }
@@ -232,6 +262,11 @@ const REFUSALS = {
       'Only the attacked player, whoever made the call, def leaders and admins can cancel it.',
   },
   closed: { status: 409, error: 'This call is closed.' },
+  not_allowed_to_open: {
+    status: 403,
+    error: 'Only the attacked player, def leaders and admins can call for defense here.',
+  },
+  not_a_draft: { status: 409, error: 'Defense is already called for here.' },
   not_yours: { status: 404, error: 'You have no such hand-entered troops on this call.' },
 } as const
 export type Refusal = keyof typeof REFUSALS
@@ -248,6 +283,52 @@ export async function cancelCall(userId: number, callId: number | null): Promise
     .returning({ id: defCalls.id })
   if (!cancelled.length) return 'closed'
   await publishCall(access.call.id)
+  return null
+}
+
+// Troops a pasted rally point showed leaving for the village before anybody called
+// for them, and that are still on their way, count toward the call.
+const takeTroopsOnTheirWay = (call: {
+  id: number
+  groupId: number
+  targetX: number
+  targetY: number
+  landingAt: Date
+}) =>
+  db
+    .update(reinforcements)
+    .set({ defCallId: call.id })
+    .where(
+      and(
+        eq(reinforcements.groupId, call.groupId),
+        eq(reinforcements.destinationX, call.targetX),
+        eq(reinforcements.destinationY, call.targetY),
+        eq(reinforcements.verified, true),
+        isNull(reinforcements.defCallId),
+        gt(reinforcements.arrivalAt, new Date()),
+        lte(reinforcements.arrivalAt, call.landingAt),
+      ),
+    )
+
+// Opens a draft made from the attacks a pasted rally point showed: from here on it
+// is a call like one made by hand, by whoever opened it.
+async function openDraft(
+  userId: number,
+  callId: number | null,
+  upkeepNeeded: number,
+  note: string | null,
+): Promise<Refusal | null> {
+  const access = await callAccess(userId, callId)
+  if (!access) return 'not_found'
+  if (!(await mayCancel(userId, access))) return 'not_allowed_to_open'
+  const [opened] = await db
+    .update(defCalls)
+    .set({ status: 'open', upkeepNeeded, note, createdByUserId: userId })
+    .where(and(eq(defCalls.id, access.call.id), eq(defCalls.status, 'draft')))
+    .returning()
+  if (!opened) return access.call.status === 'open' ? 'not_a_draft' : 'closed'
+  await takeTroopsOnTheirWay(opened)
+  await publishCall(opened.id, true)
   return null
 }
 
@@ -322,7 +403,7 @@ export async function closeLandedCalls() {
   const landed = await db
     .update(defCalls)
     .set({ status: 'landed' })
-    .where(and(eq(defCalls.status, 'open'), lte(defCalls.landingAt, new Date())))
+    .where(and(inProgress, lte(defCalls.landingAt, new Date())))
     .returning({ id: defCalls.id })
   for (const call of landed) await publishCall(call.id)
   return landed
@@ -403,7 +484,7 @@ export const calls = new Hono<{ Variables: { user: SessionUser } }>()
         target: [defCalls.groupId, defCalls.targetX, defCalls.targetY],
         where: sql`status in ('draft', 'open')`,
       })
-      .returning({ id: defCalls.id, landingAt: defCalls.landingAt })
+      .returning()
     if (!created) {
       const [existing] = await db.select({ id: defCalls.id }).from(defCalls).where(target)
       return c.json(
@@ -411,22 +492,7 @@ export const calls = new Hono<{ Variables: { user: SessionUser } }>()
         409,
       )
     }
-    // Troops a pasted rally point showed leaving for this village before anybody
-    // called for them, and that are still on their way, count toward the call.
-    await db
-      .update(reinforcements)
-      .set({ defCallId: created.id })
-      .where(
-        and(
-          eq(reinforcements.groupId, groupId),
-          eq(reinforcements.destinationX, x),
-          eq(reinforcements.destinationY, y),
-          eq(reinforcements.verified, true),
-          isNull(reinforcements.defCallId),
-          gt(reinforcements.arrivalAt, new Date()),
-          lte(reinforcements.arrivalAt, created.landingAt),
-        ),
-      )
+    await takeTroopsOnTheirWay(created)
     await publishCall(created.id, true)
     const [call] = await loadCalls(eq(defCalls.id, created.id))
     return c.json(call, 201)
@@ -468,6 +534,22 @@ export const calls = new Hono<{ Variables: { user: SessionUser } }>()
     const [call] = await loadCalls(eq(defCalls.id, access.call.id))
     const closed = access.call.status === 'landed' || access.call.status === 'cancelled'
     return c.json({ call, canCancel: !closed && (await mayCancel(user.id, access)) })
+  })
+  .post('/:id/open', async (c) => {
+    const body = (await c.req.json().catch(() => null)) as Record<string, unknown> | null
+    const upkeepNeeded = whole(body?.upkeepNeeded)
+    const note = typeof body?.note === 'string' ? body.note.trim() : ''
+    if (!isUpkeep(upkeepNeeded)) return c.json({ error: BAD_UPKEEP }, 400)
+    if (note.length > MAX_NOTE) {
+      return c.json({ error: `Keep the note under ${MAX_NOTE} characters.` }, 400)
+    }
+    const refusal = await openDraft(
+      c.get('user').id,
+      whole(c.req.param('id')),
+      upkeepNeeded,
+      note || null,
+    )
+    return refusal ? refuse(c, refusal) : c.body(null, 204)
   })
   .post('/:id/cancel', async (c) => {
     const refusal = await cancelCall(c.get('user').id, whole(c.req.param('id')))

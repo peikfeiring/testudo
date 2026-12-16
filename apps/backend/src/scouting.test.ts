@@ -35,7 +35,7 @@ const request = (user: { id: string }, method: string, path: string, body?: unkn
     body: body === undefined ? undefined : JSON.stringify(body),
   })
 const ask = (user: { id: string }, wish: Record<string, unknown> = {}) =>
-  request(user, 'POST', '', { groupId, x: 55, y: -66, ...wish })
+  request(user, 'POST', '', { groupId, x: 55, y: -66, kind: 'resources', ...wish })
 const asked = async (user: { id: string }, wish: Record<string, unknown> = {}) =>
   (await (await ask(user, wish)).json()) as ScoutRequest
 const open = async (user: { id: string }) =>
@@ -128,6 +128,7 @@ test('a member asks for a village to be scouted, and the group sees it with the 
       groupId,
       x: 55,
       y: -66,
+      kind: 'resources',
       village: { name: 'Raven Rock', player: 'Ulf' },
       note: 'troops and wall',
       requestedBy: { name: 'asker' },
@@ -141,13 +142,24 @@ test('a village the map does not know can be asked for, and has no name', async 
   expect(wish).toMatchObject({ x: 1, y: 2, village: null, note: null })
 })
 
-test('a village has one request at a time, and the second asker is pointed to the first', async () => {
+test('a village has one request of a kind at a time, and the second asker is pointed to the first', async () => {
   const first = await asked(asker)
 
   const second = await ask(other)
   expect(second.status).toBe(409)
   expect(await second.json()).toMatchObject({ requestId: first.id })
   expect(await open(asker)).toHaveLength(1)
+
+  // Its defenses are another trip for the scouts, and so another request.
+  expect((await ask(other, { kind: 'defenses' })).status).toBe(201)
+  expect((await ask(asker, { kind: 'defenses' })).status).toBe(409)
+  expect((await open(asker)).map((wish) => wish.kind)).toEqual(['resources', 'defenses'])
+})
+
+test('a request that does not say what to scout is refused', async () => {
+  expect((await ask(asker, { kind: undefined })).status).toBe(400)
+  expect((await ask(asker, { kind: 'walls' })).status).toBe(400)
+  expect(await open(asker)).toEqual([])
 })
 
 test('what is not a place on the map, or a note too long to read, is refused', async () => {
@@ -275,6 +287,17 @@ test('a report on a village nobody asked about is posted nowhere', async () => {
   expect(await pasted({ target: { x: 9, y: 9 } })).toBe('not_asked')
   expect(discord.sendScoutReport).not.toHaveBeenCalled()
   expect(await open(asker)).toHaveLength(1)
+})
+
+test('a report of resources does not answer a request for defenses', async () => {
+  await ask(asker, { kind: 'defenses' })
+
+  expect(await pasted()).toBe('other_kind')
+  expect(discord.sendScoutReport).not.toHaveBeenCalled()
+
+  await ask(other)
+  expect(await pasted()).toBe('posted')
+  expect((await open(asker)).map((wish) => wish.kind)).toEqual(['defenses'])
 })
 
 test('a report from before the scouting was asked for does not answer it', async () => {

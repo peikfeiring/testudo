@@ -260,8 +260,8 @@ test('a member pastes a scout report: it answers the scouting request for the vi
       [worldId],
     )
     await user.db.query(
-      `insert into scout_requests (group_id, target_x, target_y, requested_by_user_id)
-       values ($1, 3, 4, $2)`,
+      `insert into scout_requests (group_id, target_x, target_y, kind, requested_by_user_id)
+       values ($1, 3, 4, 'resources', $2), ($1, 5, 6, 'defenses', $2)`,
       [groupId, user.id],
     )
     await user.signIn(context)
@@ -273,6 +273,11 @@ test('a member pastes a scout report: it answers the scouting request for the vi
     await copyAndPaste(context, page, gamePage(OWN_VILLAGE, scoutReport(40, 40, now), 'reports'))
     await expect(page.getByRole('status')).toHaveText(
       'Read Sample Player: 1 village. Nobody has asked for that village to be scouted, so the scout report was not sent on.',
+    )
+
+    await copyAndPaste(context, page, gamePage(OWN_VILLAGE, scoutReport(5, 6, now), 'reports'))
+    await expect(page.getByRole('status')).toHaveText(
+      'Read Sample Player: 1 village. The request for that village asks for its defenses and the scout report shows its resources, so it was not sent on.',
     )
 
     await copyAndPaste(context, page, gamePage(OWN_VILLAGE, scoutReport(3, 4, yesterday), 'reports'))

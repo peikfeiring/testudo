@@ -47,6 +47,17 @@ body {
   padding: 1.5rem clamp(1rem, 4vw, 2.5rem) 5rem;
 }
 
+.page-foot {
+  margin-top: 4rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--line);
+  font-size: 0.875rem;
+}
+
+.page-foot a {
+  color: var(--muted);
+}
+
 /* Masthead */
 
 .masthead {
@@ -413,6 +424,22 @@ body {
 
 .card-body {
   padding: 1.25rem 1.5rem;
+}
+
+.prose > * {
+  margin-block: 0;
+}
+
+.prose > * + * {
+  margin-top: 0.75rem;
+}
+
+.prose ul {
+  padding-left: 1.25rem;
+}
+
+.prose li + li {
+  margin-top: 0.5rem;
 }
 
 .rows {

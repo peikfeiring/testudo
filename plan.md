@@ -152,7 +152,7 @@ Owner tasks:
 Agent tasks:
 
 - [ ] Move the server to the domain.
-- [ ] Write the privacy policy page: what is read from a pasted page, where it goes, who sees it.
+- [x] Write the privacy policy page: what is read from a pasted page, where it goes, who sees it. Built on 2026-12-16 at /privacy, linked from the foot of every page and open without signing in. It says what the code does today, so it changes with the code: when troops at home are read in phase 2, when Sentry is set up, and when deletion is built, which it now says does not exist. It names nobody to write to, only the group's admins in Discord. Whether to name the owner or an address is the owner's to decide.
 - [ ] Let a member ask for their data to be deleted, and delete a gameworld's data 30 days after it ends.
 
 Saved game pages hold the owner's account details and stay out of the repository. The tests against them run only where the pages exist locally, so anonymise a set and commit it if continuous integration should cover real pages.

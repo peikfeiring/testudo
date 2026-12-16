@@ -6,6 +6,7 @@ import { Groups, NewGroup, type Conflict, type Group } from './Groups.tsx'
 import { GroupSettings } from './GroupSettings.tsx'
 import { NewCall } from './NewCall.tsx'
 import { go, Link, usePath } from './route.tsx'
+import { Privacy } from './Privacy.tsx'
 import { NewScoutRequest } from './Scouting.tsx'
 import { Settings } from './Settings.tsx'
 import { Tools } from './Tools.tsx'
@@ -143,7 +144,9 @@ export function App() {
       )}
 
       <main>
-        {user?.isOwner && path === '/settings' ? (
+        {path === '/privacy' ? (
+          <Privacy />
+        ) : user?.isOwner && path === '/settings' ? (
           <Settings onChanged={() => void loadUser()} />
         ) : user && callId ? (
           <Call id={callId} userId={user.id} />
@@ -201,6 +204,10 @@ export function App() {
           </>
         )}
       </main>
+
+      <footer className="page-foot">
+        <Link to="/privacy">Privacy</Link>
+      </footer>
     </div>
   )
 }

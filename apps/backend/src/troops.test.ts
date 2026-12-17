@@ -1,9 +1,17 @@
-import type { GroupTroops } from '@testudo/protocol'
+import type { GroupForce, GroupTroops } from '@testudo/protocol'
 import { eq } from 'drizzle-orm'
 import { afterAll, beforeAll, expect, test, vi } from 'vitest'
 import { app } from './app.ts'
 import { db } from './db/client.ts'
-import { gameworlds, groups, mapVillages, memberships, users, villages } from './db/schema.ts'
+import {
+  gameworlds,
+  groups,
+  mapVillages,
+  memberships,
+  users,
+  villageTroopDays,
+  villages,
+} from './db/schema.ts'
 import { signIn } from './test/sign-in.ts'
 
 const run = crypto.randomUUID().slice(0, 8)
@@ -225,4 +233,40 @@ test('a member sees the troops of the accounts they play, and def leaders see th
   expect((await troopsOf(other))[0]!.villages).toEqual([{ name: 'New', x: 9, y: 9, troops: null }, stonehold])
 
   expect((await request(outsider, 'GET', `/groups/${groupId}/troops`)).status).toBe(403)
+})
+
+test('def leaders see how the force of the group changes from day to day, and members do not', async () => {
+  const today = new Date().toISOString().slice(0, 10)
+  const force = async () =>
+    ((await (await request(leader, 'GET', `/groups/${groupId}/force`)).json()) as GroupForce).days
+
+  // What the pastes above left kept: 90 Legionnaires in Hold, nothing in Mill, and
+  // 300 Phalanxes and 40 Swordsmen in Stonehold.
+  expect(await force()).toEqual([
+    { day: today, attack: 3600 + 4500 + 2600, defenseInfantry: 3150 + 12000 + 1400, defenseCavalry: 4500 + 15000 + 800, villages: 3 },
+  ])
+
+  // A page later the same day replaces what the day holds.
+  await paste(player, aldric, [
+    { villageId: 10, units: { u1: 100 } },
+    { villageId: 11, units: {} },
+  ])
+  expect((await force())[0]).toMatchObject({ attack: 4000 + 4500 + 2600, villages: 3 })
+
+  // Two days ago Hold had fewer, and nothing else was kept yet.
+  const hold = (await db.select().from(villages).where(eq(villages.groupId, groupId))).find(
+    (village) => village.name === 'Hold',
+  )
+  const before = new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10)
+  await db
+    .insert(villageTroopDays)
+    .values({ groupId, villageId: hold!.id, day: before, troops: { u1: 10 }, partial: false })
+  expect((await force()).map(({ day, attack, villages }) => [day, attack, villages])).toEqual([
+    [before, 400, 1],
+    [expect.any(String), 400, 1],
+    [today, 4000 + 4500 + 2600, 3],
+  ])
+
+  expect((await request(player, 'GET', `/groups/${groupId}/force`)).status).toBe(403)
+  expect((await request(outsider, 'GET', `/groups/${groupId}/force`)).status).toBe(403)
 })

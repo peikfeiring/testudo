@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { arrivalTime, upkeepOf } from './units.ts'
+import { arrivalTime, forceByDay, forceOf, upkeepOf } from './units.ts'
 
 test('adds up the crop upkeep of troops of any tribe', () => {
   expect(upkeepOf({ u1: 100, u4: 10, u6: 5, uhero: 1 })).toBe(100 + 20 + 20 + 6)
@@ -11,6 +11,47 @@ test('knows no upkeep for what is not a unit a player sends', () => {
   for (const name of ['u0', 'u31', 'u45', 'u91', 'u100', 'u01', 'hero', 'u1 ', 'toString']) {
     expect(upkeepOf({ u1: 1, [name]: 1 })).toBeNull()
   }
+})
+
+test('adds up the attack and the two defenses of troops, and counts the hero for nothing', () => {
+  // 100 Legionnaires, 10 Equites Legati and a hero.
+  expect(forceOf({ u1: 100, u4: 10, uhero: 1 })).toEqual({
+    attack: 4000,
+    defenseInfantry: 3500 + 200,
+    defenseCavalry: 5000 + 100,
+  })
+  // 2 Phalanxes and a Haeduan.
+  expect(forceOf({ u21: 2, u26: 1 })).toEqual({ attack: 170, defenseInfantry: 140, defenseCavalry: 265 })
+  expect(forceOf({})).toEqual({ attack: 0, defenseInfantry: 0, defenseCavalry: 0 })
+})
+
+test('the force of a group on a day is that of the troops last kept for each village by then', () => {
+  const legionnaires = (count: number) => ({ u1: count })
+  const days = forceByDay(
+    [
+      { villageId: 1, day: '2026-12-14', troops: legionnaires(10) },
+      { villageId: 2, day: '2026-12-15', troops: legionnaires(5) },
+      { villageId: 1, day: '2026-12-17', troops: legionnaires(20) },
+    ],
+    '2026-12-18',
+  )
+  expect(days.map(({ day, attack, villages }) => [day, attack, villages])).toEqual([
+    ['2026-12-14', 400, 1],
+    // No page that day: the village stands as it did.
+    ['2026-12-15', 600, 2],
+    ['2026-12-16', 600, 2],
+    ['2026-12-17', 1000, 2],
+    ['2026-12-18', 1000, 2],
+  ])
+  expect(days[0]).toEqual({ day: '2026-12-14', attack: 400, defenseInfantry: 350, defenseCavalry: 500, villages: 1 })
+})
+
+test('a group with no troops kept has no force to show, and a long history shows its last ninety days', () => {
+  expect(forceByDay([], '2026-12-18')).toEqual([])
+  const long = forceByDay([{ villageId: 1, day: '2026-01-01', troops: { u1: 1 } }], '2026-12-18')
+  expect(long).toHaveLength(90)
+  expect(long.at(-1)!.day).toBe('2026-12-18')
+  expect(long[0]!.day).toBe('2026-09-20')
 })
 
 test('the arrival is the same second however late the page was read, in any time zone', () => {

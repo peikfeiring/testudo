@@ -118,6 +118,7 @@ test('a member pastes the troops of their villages: they see their own, a def le
     await expect(mine.nth(1)).toContainText('Second (2|2)')
     await expect(mine.nth(1)).toContainText('No troops')
     await expect(page.getByText('Another Player')).toBeHidden()
+    await expect(page.getByRole('heading', { name: 'Force of the group' })).toBeHidden()
 
     // The same group, as one who leads its defense sees it.
     await user.db.query("update memberships set given_role = 'def_leader' where user_id = $1", [user.id])
@@ -139,6 +140,21 @@ test('a member pastes the troops of their villages: they see their own, a def le
     await expect(theirs.nth(0)).toContainText('500 Phalanx')
     await expect(theirs.nth(1)).toContainText('Unread Village (8|8)')
     await expect(theirs.nth(1)).toContainText('Not read yet')
+
+    // And how strong the group's troops are, day by day, from the first day a page
+    // gave any: today, for the two villages pasted above.
+    await expect(page.getByRole('heading', { name: 'Force of the group' })).toBeVisible()
+    const today = new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' })
+    for (const [chart, figures] of [
+      // 1,250 Legionnaires, 40 Praetorians and 3 Settlers, against infantry and against cavalry.
+      ['Defense', `${today}46,59064,1402`],
+      ['Attack', `${today}51,2002`],
+    ] as const) {
+      const figure = page.getByRole('figure', { name: chart })
+      await expect(figure.getByRole('img', { name: `${chart}, day by day` })).toBeVisible()
+      await figure.getByText('Show as a table').click()
+      await expect(figure.getByRole('row').nth(1)).toHaveText(figures)
+    }
   } finally {
     await user.remove()
   }

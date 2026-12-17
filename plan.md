@@ -184,7 +184,7 @@ Saved game pages hold the owner's account details and stay out of the repository
 
 Reading pasted pages, in the web UI:
 
-- A box on the dashboard that takes a pasted game page and says what was read from it.
+- A box on the dashboard that takes a pasted game page and says what was read from it. Since 2026-12-17 a paste anywhere on the dashboard is taken the same way, so nobody has to find the box first. Asked for by the owner, who did not want to scroll to it.
 - Parse the rally point's incoming attacks and outgoing reinforcements, and the village list in the sidebar with its mark on a village under attack.
 - Report a parser that cannot read a page: which parser, what kind of page by the names its own markup gives it, the name of the error and the day the web UI was built. Nothing from the page itself. The owner sees the reports, counted, on the settings page.
 
@@ -207,7 +207,7 @@ Web UI:
 - Onboarding: sign in with Discord, be in a group, paste a first game page.
 - An owner-only page for granting and removing the right to create groups.
 - Group creation: an admin adds the bot to their Discord server, then picks that server, the gameworld, and the channels for def calls and for scout reports. Roles are given afterwards, on the group's settings page.
-- A dashboard per group as the main page, with a group selector at the top: the drafts and open calls, and the alliance's status (members, synced accounts, how much of the alliance on the map is synced). Only def leaders and admins get the status, and only while a player of the alliance is still missing.
+- A dashboard per group as the main page, with a group selector at the top: the drafts and open calls, and the alliance's status (members, synced accounts, how much of the alliance on the map is synced). Only def leaders and admins get the status, and only while a player of the alliance is still missing. Since 2026-12-17 it is laid out as a dashboard and not as one list: what needs action on the left, the panel a game page is sent from and the alliance's status on the right, and in its head the time until the next call lands. On a narrow screen the panel for the game page comes first.
 - A settings page per group for its admins: the group's alliance, the def channel, how near a defender must be to be pinged, who has which role and who is a defender.
 - On the dashboard, the villages under attack: those whose attack count, read from the village list on a pasted page, was above zero within the last day, each with how old that reading is and a link to call for defense or to the call already out.
 - On the dashboard, a member's own readiness as shields: everything read for their accounts less than 24 hours old. Each new kind of capture adds a shield.

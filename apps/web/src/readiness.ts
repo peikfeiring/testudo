@@ -35,7 +35,7 @@ export function readiness(mine: GroupStatus['mine'], now: number): Check[] {
         name,
         state: 'not read yet',
         locked: false,
-        advice: `${whose} has not been read yet. Copy a page in the game and paste it under Send a game page.`,
+        advice: `${whose} has not been read yet. Copy a page in the game and paste it here.`,
       })
       continue
     }
@@ -47,7 +47,7 @@ export function readiness(mine: GroupStatus['mine'], now: number): Check[] {
             name,
             state: `${span(age)} old`,
             locked: false,
-            advice: `The ${what} of ${oldest.account} was last read ${span(age)} ago. Copy a page in the game and paste it under Send a game page.`,
+            advice: `The ${what} of ${oldest.account} was last read ${span(age)} ago. Copy a page in the game and paste it here.`,
           },
     )
   }

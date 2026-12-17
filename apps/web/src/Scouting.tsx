@@ -50,7 +50,10 @@ export function ScoutRequests({
   return (
     <section className="section">
       <div className="section-head">
-        <h2 className="section-title">Scouting requests</h2>
+        <h2 className="section-title">
+          Scouting requests{' '}
+          {!!requests?.length && <span className="count">{requests.length}</span>}
+        </h2>
         <Link className="button button-small" to={`/groups/${group.id}/scout`}>
           Request scouting
         </Link>

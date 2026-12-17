@@ -268,11 +268,18 @@ test('reads no troops from a rally point that shows only some of them, nor from 
   expect(parseRallyPointTroops(parse('<p>Log in</p>'))).toBeNull()
 })
 
-test('fails loudly on troops it cannot add up', () => {
+test('counts the troops a rally point shows when it cuts a long list short, and says they are not all', () => {
+  // A heading that counts more movements than the page shows under it.
   const cutShort = overview(busy).replace(/\(3\)/, '(4)')
+  expect(parseRallyPointTroops(parse(cutShort))).toEqual({
+    villageId: 31,
+    units: { u1: 100 + 30 + 5 + 40 + 60, u4: 20 + 7, u10: 3, uhero: 1 },
+    partial: true,
+  })
+})
+
+test('fails loudly on troops it cannot add up', () => {
   for (const page of [
-    // A heading that counts more than the page shows under it.
-    cutShort,
     overview([busy[0]!, busy[1]!]),
     overview([[standing(), standing()]]),
     overview([[movement({ kind: 'outRaid', icons: ['u21'], counts: ['5'] })], [standing()]]),

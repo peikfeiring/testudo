@@ -48,6 +48,10 @@ const stored = async () =>
   (await db.select().from(villages).where(eq(villages.groupId, groupId)))
     .sort((a, b) => a.travianVillageId - b.travianVillageId)
     .map(({ name, troops, troopsReadAt }) => ({ name, troops, troopsReadAt }))
+const partial = async () =>
+  (await db.select().from(villages).where(eq(villages.groupId, groupId)))
+    .sort((a, b) => a.travianVillageId - b.travianVillageId)
+    .map(({ troops, troopsPartial }) => ({ troops, partial: troopsPartial }))
 const justNow = (at: Date | null) => at !== null && Date.now() - at.getTime() < 5000
 
 beforeAll(async () => {
@@ -115,6 +119,39 @@ test('the troops a page gives are kept per village with the time, and a page tha
   ])
 })
 
+test('troops from a page that left some out stand until a page gives them all, and never replace what such a page gave', async () => {
+  await db
+    .update(villages)
+    .set({ troops: null, troopsReadAt: null })
+    .where(eq(villages.groupId, groupId))
+
+  // A rally point that cut its list short: better than nothing, and marked.
+  await paste(player, aldric, [{ villageId: 10, units: { u1: 50 }, partial: true }])
+  expect(await partial()).toEqual([
+    { troops: { u1: 50 }, partial: true },
+    { troops: null, partial: false },
+  ])
+  // The next such page is newer, and as good.
+  await paste(player, aldric, [{ villageId: 10, units: { u1: 60 }, partial: true }])
+  expect((await partial())[0]).toEqual({ troops: { u1: 60 }, partial: true })
+
+  // The village statistics give them all.
+  await paste(player, aldric, [
+    { villageId: 10, units: { u1: 90 } },
+    { villageId: 11, units: {} },
+  ])
+  expect(await partial()).toEqual([
+    { troops: { u1: 90 }, partial: false },
+    { troops: {}, partial: false },
+  ])
+  const whole = await stored()
+
+  // After which a page that left some out says nothing worth keeping.
+  await paste(player, aldric, [{ villageId: 10, units: { u1: 60 }, partial: true }])
+  expect(await stored()).toEqual(whole)
+  expect((await partial())[0]).toEqual({ troops: { u1: 90 }, partial: false })
+})
+
 test('troops that cannot be right are refused by the name of their parser', async () => {
   const before = await stored()
   for (const malformed of [
@@ -126,6 +163,7 @@ test('troops that cannot be right are refused by the name of their parser', asyn
     [{ villageId: 10, units: { u1: 1.5 } }],
     [{ villageId: 10, units: { u1: '7' } }],
     [{ villageId: 10, units: [] }],
+    [{ villageId: 10, units: { u1: 1 }, partial: 'yes' }],
     [{ villageId: 10 }],
     [null],
     'many',
@@ -138,15 +176,16 @@ test('troops that cannot be right are refused by the name of their parser', asyn
 })
 
 test('a member sees the troops of the accounts they play, and def leaders see those of every account', async () => {
-  await paste(other, bera, [{ villageId: 20, units: { u21: 300, u22: 40 } }])
+  await paste(other, bera, [{ villageId: 20, units: { u21: 300, u22: 40 }, partial: true }])
 
-  const hold = { name: 'Hold', x: 1, y: 1, troops: { units: { u1: 90 }, upkeep: 90, readAt: expect.any(String) } }
-  const mill = { name: 'Mill', x: 2, y: -3, troops: { units: {}, upkeep: 0, readAt: expect.any(String) } }
+  const read = { readAt: expect.any(String), partial: false }
+  const hold = { name: 'Hold', x: 1, y: 1, troops: { units: { u1: 90 }, upkeep: 90, ...read } }
+  const mill = { name: 'Mill', x: 2, y: -3, troops: { units: {}, upkeep: 0, ...read } }
   const stonehold = {
     name: 'Stonehold',
     x: 8,
     y: 8,
-    troops: { units: { u21: 300, u22: 40 }, upkeep: 340, readAt: expect.any(String) },
+    troops: { units: { u21: 300, u22: 40 }, upkeep: 340, ...read, partial: true },
   }
   expect(await troopsOf(player)).toEqual([{ account: 'Aldric', mine: true, villages: [hold, mill] }])
   expect(await troopsOf(sitter)).toEqual([{ account: 'Aldric', mine: true, villages: [hold, mill] }])

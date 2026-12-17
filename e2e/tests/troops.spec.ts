@@ -2,11 +2,27 @@ import { expect, test } from '@playwright/test'
 import { copyAndPaste, createSignedInUser, WEB_URL } from './harness.ts'
 
 const UNITS = ['u1', 'u2', 'u3', 'u4', 'u5', 'u6', 'u7', 'u8', 'u9', 'u10', 'uhero']
-// The troops tab of the village statistics as the game lays it out, showing the
-// troops that belong to each village: one row a village, one column a unit.
-const statistics = (rows: { id: number; name: string; x: number; y: number; counts: string[] }[]) =>
-  `<!doctype html><title>Travian</title>
-<div id="content" class="village3 village3Troops">
+type Row = { id: number; name: string; x: number; y: number; counts: string[] }
+// A game page as the game lays it out: what the page is about, and the account and
+// its villages in the sidebar.
+const gamePage = (content: string, rows: Row[]) => `<!doctype html><title>Travian</title>
+${content}
+<div id="sidebarBoxActiveVillage"><div class="playerName">Sample Player</div></div>
+<div id="sidebarBoxVillageList"><div class="villageList">
+  ${rows
+    .map(
+      (row) => `<div class="listEntry village" data-did="${row.id}">
+        <a href="#"><span class="name">${row.name}</span></a>
+        <span class="coordinatesGrid"><span class="coordinateX">(${row.x}</span>|<span class="coordinateY">${row.y})</span></span>
+      </div>`,
+    )
+    .join('')}
+</div></div>`
+// The troops tab of the village statistics, showing the troops that belong to each
+// village: one row a village, one column a unit.
+const statistics = (rows: Row[]) =>
+  gamePage(
+    `<div id="content" class="village3 village3Troops">
   <div class="contentNavi tabNavi">
     <div class="container active"><div class="content favor favorKeyown"><a class="tabItem">Own troops</a></div></div>
     <div class="container normal"><div class="content favor favorKeysupport"><a class="tabItem">Support</a></div></div>
@@ -24,18 +40,27 @@ const statistics = (rows: { id: number; name: string; x: number; y: number; coun
         .join('')}
     </tbody>
   </table>
-</div>
-<div id="sidebarBoxActiveVillage"><div class="playerName">Sample Player</div></div>
-<div id="sidebarBoxVillageList"><div class="villageList">
-  ${rows
-    .map(
-      (row) => `<div class="listEntry village" data-did="${row.id}">
-        <a href="#"><span class="name">${row.name}</span></a>
-        <span class="coordinatesGrid"><span class="coordinateX">(${row.x}</span>|<span class="coordinateY">${row.y})</span></span>
-      </div>`,
-    )
-    .join('')}
-</div></div>`
+</div>`,
+    rows,
+  )
+// The overview of a village's rally point with its troops at home, under a heading
+// that says how many lists of troops follow it.
+const rallyPoint = (village: Row, listed: number) =>
+  gamePage(
+    `<div id="content" class="build buildRallyPoint"><div class="data rallyPointOverviewContainer">
+  <div class="filterWrapper"><button class="iconFilter"></button></div>
+  <h4 class="spacer">Troops in this village (${listed})</h4>
+  <table class="troop_details" data-did="${village.id}">
+    <tbody class="units"><tr><th class="coords"></th>
+      ${UNITS.map((unit) => `<td class="uniticon"><img class="unit ${unit}" alt=""></td>`).join('')}
+    </tr></tbody>
+    <tbody class="units last"><tr><th>Troops</th>
+      ${village.counts.map((count) => `<td class="unit">${count}</td>`).join('')}
+    </tr></tbody>
+  </table>
+</div></div>`,
+    [village],
+  )
 
 test('a member pastes the troops of their villages: they see their own, a def leader sees everybody\'s', async ({
   context,
@@ -106,6 +131,50 @@ test('a member pastes the troops of their villages: they see their own, a def le
     await expect(theirs.nth(0)).toContainText('500 Phalanx')
     await expect(theirs.nth(1)).toContainText('Unread Village (8|8)')
     await expect(theirs.nth(1)).toContainText('Not read yet')
+  } finally {
+    await user.remove()
+  }
+})
+
+test('a rally point that lists only some of its movements gives troops marked as not all counted', async ({
+  context,
+  page,
+}) => {
+  const user = await createSignedInUser()
+  try {
+    const { worldId } = await user.joinGroup(context)
+    await user.db.query(
+      `insert into map_villages (gameworld_id, x, y, name, travian_player_id, player_name, population)
+       values ($1, 1, 1, 'First', 7, 'Sample Player', 50)`,
+      [worldId],
+    )
+    await user.signIn(context)
+    const first = { id: 31, name: 'First', x: 1, y: 1, counts: ['200', ...UNITS.slice(1).map(() => '0')] }
+
+    await page.goto(WEB_URL)
+    // The heading counts three lists of troops and the page shows one.
+    await copyAndPaste(context, page, rallyPoint(first, 3))
+    await expect(page.getByRole('status')).toHaveText(
+      "Read Sample Player: 1 village. The rally point lists only some of its troop movements, so not all of the village's troops could be counted. The troops tab of the village statistics gives them all.",
+    )
+    await page.getByRole('link', { name: 'Troops' }).click()
+    const village = page.getByRole('list', { name: 'Villages of Sample Player' }).getByRole('listitem')
+    await expect(village).toContainText('At least 200 upkeep, read under a minute ago')
+    await expect(village).toContainText('Not all counted')
+    await expect(village).toContainText('200 Legionnaire')
+
+    // The village statistics give all of them, and a rally point like the first does not take that away.
+    await page.getByRole('link', { name: 'Dashboard' }).click()
+    await copyAndPaste(context, page, statistics([{ ...first, counts: ['350', ...first.counts.slice(1)] }]))
+    await expect(page.getByRole('status')).toHaveText(
+      'Read Sample Player: 1 village. The troops of 1 village were read.',
+    )
+    await copyAndPaste(context, page, rallyPoint(first, 3))
+    await expect(page.getByRole('status')).toContainText('lists only some of its troop movements')
+    await page.getByRole('link', { name: 'Troops' }).click()
+    await expect(village).toContainText('350 upkeep, read under a minute ago')
+    await expect(village).toContainText('350 Legionnaire')
+    await expect(village).not.toContainText('Not all counted')
   } finally {
     await user.remove()
   }

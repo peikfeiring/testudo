@@ -1,6 +1,6 @@
 import { gameworldFromUrl } from '@testudo/parsers'
 import type { Capture, IngestResult, Parser, ParserFailure } from '@testudo/protocol'
-import { and, eq, gt, gte, inArray, notInArray, or, sql } from 'drizzle-orm'
+import { and, eq, gt, gte, inArray, isNull, notInArray, or, sql } from 'drizzle-orm'
 import { Hono } from 'hono'
 import { sessionUser } from './auth.ts'
 import { publishCall } from './calls.ts'
@@ -103,7 +103,8 @@ function areTroops(troops: unknown, own: Capture['ownPlayer']) {
   if (!Array.isArray(troops) || troops.length > MAX_VILLAGES) return false
   const given = new Set<number>()
   for (const one of troops as Partial<NonNullable<Capture['troops']>[number]>[]) {
-    const { villageId, units } = one ?? {}
+    const { villageId, units, partial } = one ?? {}
+    if (partial !== undefined && typeof partial !== 'boolean') return false
     if (!own.villages.some((village) => village.id === villageId) || given.has(villageId!)) {
       return false
     }
@@ -300,7 +301,8 @@ export const ingest = new Hono()
         y,
         ...(underAttack !== undefined && { underAttack, attacksReadAt: readAt }),
         ...(listed && { attackListReadAt: readAt }),
-        ...(owned && { troops: owned.units, troopsReadAt: readAt }),
+        ...(owned &&
+          !owned.partial && { troops: owned.units, troopsReadAt: readAt, troopsPartial: false }),
       }
       await tx
         .insert(villages)
@@ -309,6 +311,20 @@ export const ingest = new Hono()
           target: [villages.accountId, villages.travianVillageId],
           set: read,
         })
+      // Troops from a page that left some out are fewer than the village has. They
+      // stand until a page gives them all, and never replace what such a page gave.
+      if (owned?.partial) {
+        await tx
+          .update(villages)
+          .set({ troops: owned.units, troopsReadAt: readAt, troopsPartial: true })
+          .where(
+            and(
+              eq(villages.accountId, accountId),
+              eq(villages.travianVillageId, village.id),
+              or(isNull(villages.troops), villages.troopsPartial),
+            ),
+          )
+      }
     }
 
     // Troops that leave one village for another and arrive on the same second

@@ -31,6 +31,8 @@ export type Pasted =
       // whether it could not be read for them.
       troopVillages: number
       villageTroopsUnread: boolean
+      // The page left some of a village's troops out, so fewer were counted than it has.
+      villageTroopsPartial: boolean
       // Nor was the scout report that the page is.
       scoutReportUnread: boolean
     }
@@ -104,6 +106,7 @@ export async function sendPastedPage(html: string, gameworld: string): Promise<P
     attacksUnread: attacks === undefined,
     troopVillages: troops?.length ?? 0,
     villageTroopsUnread: troops === undefined,
+    villageTroopsPartial: troops?.some((village) => village.partial) ?? false,
     scoutReportUnread: scoutReport === undefined,
   }
 }

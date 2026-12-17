@@ -60,9 +60,11 @@ function pastedText(pasted: Pasted, gameworld: string) {
       : ''
   const owned = pasted.villageTroopsUnread
     ? ' The troops of the villages could not be read, and the problem was reported.'
-    : pasted.troopVillages > 0
-      ? ` The troops of ${plural(pasted.troopVillages, 'village')} were read.`
-      : ''
+    : pasted.villageTroopsPartial
+      ? " The rally point lists only some of its troop movements, so not all of the village's troops could be counted. The troops tab of the village statistics gives them all."
+      : pasted.troopVillages > 0
+        ? ` The troops of ${plural(pasted.troopVillages, 'village')} were read.`
+        : ''
   return `Read ${account}: ${plural(pasted.villages, 'village')}${troops}.${owned}${scouted}${attacks}`
 }
 

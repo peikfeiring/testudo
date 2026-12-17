@@ -211,6 +211,13 @@
       "when": 1797430715463,
       "tag": "0029_village_troops",
       "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1797514208081,
+      "tag": "0030_village_troops_partial",
+      "breakpoints": true
     }
   ]
 }

@@ -307,13 +307,14 @@ export const groupRoutes = new Hono<{ Variables: { user: SessionUser } }>()
         y: villages.y,
         units: villages.troops,
         readAt: villages.troopsReadAt,
+        partial: villages.troopsPartial,
       })
       .from(villages)
       .innerJoin(accounts, eq(accounts.id, villages.accountId))
       .where(eq(villages.groupId, group.id))
       .orderBy(accounts.name, accounts.id, villages.name, villages.id)
     const shown = new Map<number, GroupTroops['accounts'][number]>()
-    for (const { accountId, account, units, readAt, ...village } of rows) {
+    for (const { accountId, account, units, readAt, partial, ...village } of rows) {
       // What troops somebody has is for them and for those who lead the defense.
       if (group.role === 'member' && !mine.has(accountId)) continue
       if (!shown.has(accountId)) {
@@ -323,7 +324,7 @@ export const groupRoutes = new Hono<{ Variables: { user: SessionUser } }>()
         ...village,
         troops:
           units && readAt
-            ? { units, upkeep: upkeepOf(units) ?? 0, readAt: readAt.toISOString() }
+            ? { units, upkeep: upkeepOf(units) ?? 0, readAt: readAt.toISOString(), partial }
             : null,
       })
     }

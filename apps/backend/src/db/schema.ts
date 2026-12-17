@@ -221,8 +221,10 @@ export const villages = pgTable(
     attackListReadAt: instant(),
     // The troops that belong to the village, wherever they are, by the game's names
     // for its units, and when a pasted page last gave them. Null: never read.
+    // Partial: the page left some of them out, so the village has at least these.
     troops: jsonb().$type<Record<string, number>>(),
     troopsReadAt: instant(),
+    troopsPartial: boolean().notNull().default(false),
   },
   (t) => [unique().on(t.accountId, t.travianVillageId)],
 )

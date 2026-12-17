@@ -31,7 +31,9 @@ export function Troops({ group }: { group: Group }) {
           The troops that belong to each village, wherever they are right now. They come from the
           game pages sent on the dashboard: the troops tab of the village statistics gives every
           village at once, and a village's rally point gives that village, as long as no filter
-          is chosen on it.
+          is chosen on it. A rally point with a long list of movements shows only some of them.
+          The troops it gives are then marked as not all counted, and they never replace troops
+          that the statistics gave.
         </p>
         {troops?.accounts.length === 0 && (
           <div className="card">
@@ -54,9 +56,15 @@ export function Troops({ group }: { group: Group }) {
                   {village.troops ? (
                     <>
                       <span className="row-meta row-end">
+                        {village.troops.partial && 'At least '}
                         {amount(village.troops.upkeep)} upkeep, read{' '}
                         {span(Date.now() - Date.parse(village.troops.readAt))} ago
                       </span>
+                      {village.troops.partial && (
+                        <span className="tag" data-quiet="true">
+                          Not all counted
+                        </span>
+                      )}
                       <span className="troops">
                         {village.troops.upkeep === 0
                           ? 'No troops'

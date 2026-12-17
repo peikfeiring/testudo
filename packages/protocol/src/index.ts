@@ -222,8 +222,14 @@ export type GroupTroops = {
       x: number
       y: number
       // The troops that belong to the village, wherever they are, with their crop
-      // upkeep and when a pasted page last gave them. Null: never read.
-      troops: { units: Record<string, number>; upkeep: number; readAt: string } | null
+      // upkeep and when a pasted page last gave them. Partial: the page left some
+      // out, so the village has at least these. Null: never read.
+      troops: {
+        units: Record<string, number>
+        upkeep: number
+        readAt: string
+        partial: boolean
+      } | null
     }[]
   }[]
 }

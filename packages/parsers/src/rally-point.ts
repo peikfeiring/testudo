@@ -31,6 +31,8 @@ export type VillageTroops = {
   // The village by the game's own number for it, as the village list has it.
   villageId: number
   units: Record<string, number>
+  // The page left some of the village's troops out, so it has at least these.
+  partial?: boolean
 }
 
 export function unitName(icon: Element) {
@@ -105,21 +107,24 @@ export const parseIncomingAttacks = (document: Document): IncomingAttack[] =>
   }))
 
 // Returns the troops that belong to the village whose rally point this is, or null
-// where the page does not show all of them. The page has no such line. It lists the
-// village's own troops at home, every movement to and from the village, and the
+// where a filter hides some of them. The page has no such line. It lists the
+// village's own troops at home, the movements to and from the village, and the
 // village's troops standing elsewhere, and the troops of the village are those at
-// home, those it has sent out, those on their way back and those elsewhere.
+// home, those it has sent out, those on their way back and those elsewhere. The game
+// cuts a long list of movements short, and then the troops are those of what it
+// shows and marked as partial.
 export function parseRallyPointTroops(document: Document): VillageTroops | null {
   const overview = document.querySelector('#content.buildRallyPoint .rallyPointOverviewContainer')
   // A filter that is on hides some of the troops.
   if (!overview || overview.querySelector('.iconFilterActive')) return null
-  // Each heading says how many tables follow it. Fewer means that the list goes on
-  // somewhere this page does not show.
+  // Each heading says how many tables follow it. Fewer means that the game cut the
+  // list short.
   let listed = 0
+  let partial = false
   for (const part of [...overview.children, null]) {
     if (part?.matches('table.troop_details')) listed -= 1
     if (part && !part.matches('h4')) continue
-    if (listed > 0) throw new Error('the list of troops is not whole')
+    if (listed > 0) partial = true
     listed = Number(/\((\d+)\)/.exec(part?.textContent ?? '')?.[1] ?? 0)
   }
 
@@ -141,6 +146,6 @@ export function parseRallyPointTroops(document: Document): VillageTroops | null 
       units[unit] = (units[unit] ?? 0) + count
     }
   }
-  return { villageId: whole(home.getAttribute('data-did')), units }
+  return { villageId: whole(home.getAttribute('data-did')), units, ...(partial && { partial }) }
 }
 

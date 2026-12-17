@@ -1,0 +1,1 @@
+ALTER TABLE "villages" ADD COLUMN "troops_partial" boolean DEFAULT false NOT NULL;

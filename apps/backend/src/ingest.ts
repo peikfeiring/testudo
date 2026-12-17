@@ -22,6 +22,7 @@ import {
   memberships,
   parserFailures,
   reinforcements,
+  villageTroopDays,
   villages,
 } from './db/schema.ts'
 import { syncMembershipsIfStale } from './memberships.ts'
@@ -102,6 +103,16 @@ function areAttacks(attacks: unknown, own: Capture['ownPlayer']) {
     }
   }
   return true
+}
+
+// Keeps what stands for these villages as their troops of today, in UTC.
+async function keepTroopDays(tx: Pick<typeof db, 'execute'>, villageIds: number[]) {
+  if (villageIds.length === 0) return
+  await tx.execute(sql`
+    insert into ${villageTroopDays} (group_id, village_id, day, troops, partial)
+    select group_id, id, (now() at time zone 'utc')::date, troops, troops_partial
+    from ${villages} where ${inArray(villages.id, villageIds)}
+    on conflict (village_id, day) do update set troops = excluded.troops, partial = excluded.partial`)
 }
 
 // Troops by the game's names for the units a player can have, with none left at zero.
@@ -254,10 +265,13 @@ export const ingest = new Hono()
       )
       .where(eq(villages.id, villageId))
     if (!played) return c.json({ error: 'not_your_village' }, 403)
-    await db
-      .update(villages)
-      .set({ troops: units, troopsReadAt: new Date(), troopsPartial: true })
-      .where(eq(villages.id, villageId))
+    await db.transaction(async (tx) => {
+      await tx
+        .update(villages)
+        .set({ troops: units, troopsReadAt: new Date(), troopsPartial: true })
+        .where(eq(villages.id, villageId))
+      await keepTroopDays(tx, [villageId])
+    })
     return c.body(null, 204)
   })
   .post('/', async (c) => {
@@ -330,6 +344,7 @@ export const ingest = new Hono()
         notInArray(villages.travianVillageId, [0, ...ownPlayer.villages.map((v) => v.id)]),
       ),
     )
+    const troopsChanged: number[] = []
     for (const village of ownPlayer.villages) {
       const { name, x, y, underAttack } = village
       // Only the village's own rally point lists the attacks on it.
@@ -345,21 +360,19 @@ export const ingest = new Hono()
         ...(owned &&
           !owned.partial && { troops: owned.units, troopsReadAt: readAt, troopsPartial: false }),
       }
-      await tx
+      const [kept] = await tx
         .insert(villages)
         .values({ groupId: group.id, accountId, travianVillageId: village.id, ...read })
         .onConflictDoUpdate({
           target: [villages.accountId, villages.travianVillageId],
           set: read,
         })
+        .returning()
+      if (read.troops) troopsChanged.push(kept!.id)
       // Troops from a page that left some out are fewer than the village has. They
       // are better than none, but whether they replace troops already kept is for
       // the player to say.
       if (owned?.partial) {
-        const [kept] = await tx
-          .select()
-          .from(villages)
-          .where(and(eq(villages.accountId, accountId), eq(villages.travianVillageId, village.id)))
         if (kept!.troops && kept!.troopsReadAt) {
           troopsToConfirm.push({
             villageId: kept!.id,
@@ -379,9 +392,11 @@ export const ingest = new Hono()
             .update(villages)
             .set({ troops: owned.units, troopsReadAt: readAt, troopsPartial: true })
             .where(eq(villages.id, kept!.id))
+          troopsChanged.push(kept!.id)
         }
       }
     }
+    await keepTroopDays(tx, troopsChanged)
 
     // Troops that leave one village for another and arrive on the same second
     // look alike on the page. Their place among their like tells them apart.

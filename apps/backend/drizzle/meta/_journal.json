@@ -218,6 +218,13 @@
       "when": 1797514208081,
       "tag": "0030_village_troops_partial",
       "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1797515154682,
+      "tag": "0031_village_troop_days",
+      "breakpoints": true
     }
   ]
 }

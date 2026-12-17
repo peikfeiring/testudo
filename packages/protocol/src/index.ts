@@ -251,6 +251,22 @@ export type GroupTroops = {
   }[]
 }
 
+// How strong the troops kept for a group's villages are, day by day, for its def
+// leaders and admins: the attack and the two defense values the game gives each
+// unit, added up. A village counts from the day a page first gave its troops, with
+// the troops last kept for it by each day.
+export type GroupForce = {
+  days: {
+    // The day in UTC, as 2026-12-17.
+    day: string
+    attack: number
+    defenseInfantry: number
+    defenseCavalry: number
+    // How many villages the figures rest on.
+    villages: number
+  }[]
+}
+
 // What the inactive finder found: villages near a place whose player has not grown
 // for some days, nearest first.
 export type InactiveVillages = {

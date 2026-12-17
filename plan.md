@@ -76,7 +76,7 @@ Every record belongs to a group, and a group belongs to one gameworld. That sing
 | Def call | Target, landing time, amount needed, status, Discord message | Statuses: draft, open, landed, cancelled. Filled is not a status: it follows from what has been sent |
 | Pledge | A member's "I'm sending" on a call | May exist without a matching reinforcement |
 | Reinforcement | Origin, destination, units, arrival time | Captured from the sender's game pages |
-| Troop snapshot | Units per village at a point in time | Kept on the village since 2026-12-16: the troops that belong to it, wherever they are, and when they were read. Only the latest is kept |
+| Troop snapshot | Units per village at a point in time | Kept on the village since 2026-12-16: the troops that belong to it, wherever they are, and when they were read. Since 2026-12-17 also what stood for the village at the end of each day in UTC on which a page gave its troops. A village that is lost takes its days with it |
 
 Attribute every capture to the account shown on the page, not to the logged-in user. A sitter playing someone else's account must update that account's data.
 
@@ -320,7 +320,7 @@ What Gettertools offers, from the menu of its own home page, which names the too
 | Search inactives | Built, as the inactive finder | Done |
 | Defense tables | Built, as def calls | Done |
 | Troop tool | Built, as the troops page: a member sees the troops of the accounts they play. The hero is counted and nothing else about it is read | Done |
-| Alliance troop overview | Def leaders and admins see every account's troops on the same page, as a list with no filters or sums | Phase 3 for the rest |
+| Alliance troop overview | Def leaders and admins see every account's troops on the same page, as a list with no filters, and charts of the group's attack and defense day by day | Phase 3 for the rest |
 | Battle report archive | Scout reports are read, and not kept | Phase 3 |
 | Attack operations | Not built | Phase 4 |
 | Statistics | Only when a player last grew is kept | Population history, below |
@@ -376,7 +376,9 @@ Built on 2026-12-16 from two pages the owner saved from their own account. What 
 - A rally point with a filter chosen shows only part of the troops and is not read for them. The game cuts a long list of movements short: on 2026-12-17 another player's rally point announced 13 outgoing movements and showed 10, and their troops could not be read at all. Since then such a page gives the troops of what it shows, marked as not all counted, and the troops page shows them as "at least". Where no troops are kept for the village they are kept as they are. Where some are, the paste shows the kept and the new side by side and the player says whether to update, so pasting a busy rally point cannot quietly make the numbers worse. A page that gives all the troops replaces without asking. Both decided by the owner, who pointed out that a village can have any number of movements.
 - Assumed and not yet proven: that every movement out of a village and every troop standing elsewhere is that village's own. The fix for cut-short lists was made from the text of the other player's page and not its markup, so it is not proven that their page now reads. Trapped troops, and troops a village keeps in its own oases, have not been seen on either page.
 - The same cut hides outgoing movements from the reader of reinforcements, so those beyond the ones shown are not counted on a call. If the game cuts the incoming list the same way, which has not been seen, attacks beyond those shown are missed too. Nothing tells the player so yet.
-- A member sees the troops of the accounts they play. Def leaders and admins see everybody's. Nothing is added up and nothing is used by def calls yet.
+- A member sees the troops of the accounts they play. Def leaders and admins see everybody's. Nothing is used by def calls yet.
+- Units are shown as drawings with their counts, one drawing for each kind of unit and not for each unit, with the name on hover. Asked for by the owner on 2026-12-17. The drawings are Testudo's own: the game's artwork is Travian's, and using it needs their leave.
+- Def leaders and admins see two charts of the group's force day by day, asked for by the owner on 2026-12-17: defense against infantry and against cavalry, and attack. They are the units' own values added up over all troops kept, without heroes, smithy upgrades and walls, and without sorting units into offensive and defensive. A village counts from the day its troops were first read, with what was last kept for it, so the lines also rise as more villages are read. The history starts on the day this was built. The units' values were checked on 2026-12-17 against Travian's own support pages where those give them, and against the tables at travian.kirilloid.ru and two other fan sources for the rest, which agreed on every value. No official page gives the base values of the rams, catapults, chiefs and settlers of the Egyptians, Huns and Spartans, so those rest on the fan sources alone. Worlds with changed units, such as Community Week and Northern Legends, are not told apart.
 
 ### Acceptance criteria
 

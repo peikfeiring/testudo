@@ -32,7 +32,8 @@ export function Privacy() {
             </li>
             <li>
               From the rally point and from the troops tab of the village statistics: how many
-              of each unit belong to a village, wherever they are.
+              of each unit belong to a village, wherever they are. They are kept day by day,
+              to show how the group's troops grow.
             </li>
             <li>
               From a scout report: the village scouted, the time, the troops there, its resources
@@ -103,7 +104,7 @@ export function Privacy() {
             </li>
             <li>
               <strong>Its def leaders and admins</strong> also see which accounts have sent pages,
-              with their number of villages and their population, the troops of every village,
+              with their number of villages and their population, the troops of every village and how strong the group's troops are from day to day,
               and who here plays an account that has left the alliance. Among the members, only
               those who play an account see its troops.
             </li>

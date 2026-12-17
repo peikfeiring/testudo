@@ -14,6 +14,10 @@
   --brass: #b5852a;
   --brass-light: #ddb45a;
   --madder: #a3271d;
+  /* The lines of a chart: a green and the brass, checked to stay apart for the
+     colorblind and to stand out from a card. */
+  --series-1: #27805a;
+  --series-2: #b5852a;
 
   --radius: 14px;
   color-scheme: light;
@@ -1035,6 +1039,138 @@ main > .dash {
 
 .section-actions {
   margin-top: 0.75rem;
+}
+
+/* Charts */
+
+.charts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+  gap: 1rem;
+}
+
+.chart {
+  min-width: 0;
+  margin: 0;
+}
+
+.chart-title {
+  font-weight: 650;
+  font-size: 1.0625rem;
+}
+
+.chart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  margin: 0.25rem 0 0;
+  padding: 0;
+  list-style: none;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.chart-legend i,
+.chart-tip-row i {
+  display: inline-block;
+  width: 0.875rem;
+  height: 2px;
+  margin-right: 0.375rem;
+  border-radius: 1px;
+  vertical-align: middle;
+}
+
+.chart-frame {
+  position: relative;
+  margin-top: 0.75rem;
+}
+
+.chart-frame svg {
+  display: block;
+  border-radius: 4px;
+}
+
+.chart-grid {
+  stroke: var(--line);
+  stroke-width: 1;
+}
+
+.chart-cross {
+  stroke: var(--muted);
+  stroke-width: 1;
+}
+
+.chart-tick,
+.chart-end {
+  fill: var(--muted);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.chart-end {
+  fill: var(--ink);
+  font-weight: 650;
+}
+
+.chart-line {
+  fill: none;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.chart-dot {
+  stroke: var(--surface);
+  stroke-width: 2;
+}
+
+.chart-tip {
+  position: absolute;
+  top: 0;
+  z-index: 1;
+  display: grid;
+  gap: 0.125rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--field);
+  box-shadow: 0 8px 24px rgb(20 33 27 / 0.12);
+  font-size: 0.875rem;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.chart-tip-day,
+.chart-tip-rest {
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+
+.chart-tip-row strong {
+  font-variant-numeric: tabular-nums;
+}
+
+.chart-table {
+  width: 100%;
+  margin-top: 0.5rem;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.chart-table th,
+.chart-table td {
+  padding: 0.125rem 0 0.125rem 0.75rem;
+  font-weight: 400;
+  text-align: right;
+}
+
+.chart-table th:first-child {
+  padding-left: 0;
+  text-align: left;
+}
+
+.chart-table thead th {
+  font-weight: 650;
 }
 
 /* Buttons */

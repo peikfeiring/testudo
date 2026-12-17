@@ -229,6 +229,23 @@ export const villages = pgTable(
   (t) => [unique().on(t.accountId, t.travianVillageId)],
 )
 
+// The troops kept for a village on each day, in UTC, that a pasted page gave them:
+// what stood at the end of that day. This is what shows how a group's force changes.
+// A village that is lost takes its days with it.
+export const villageTroopDays = pgTable(
+  'village_troop_days',
+  {
+    groupId: groupId(),
+    villageId: ref()
+      .notNull()
+      .references(() => villages.id, { onDelete: 'cascade' }),
+    day: date().notNull(),
+    troops: jsonb().$type<Record<string, number>>().notNull(),
+    partial: boolean().notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.villageId, t.day] })],
+)
+
 export const captures = pgTable('captures', {
   id: id(),
   groupId: groupId(),

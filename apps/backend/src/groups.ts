@@ -1,5 +1,11 @@
 import { gameworldFromUrl } from '@testudo/parsers'
-import type { GroupSettings, GroupStatus, GroupTroops, InactiveVillages } from '@testudo/protocol'
+import type {
+  GroupForce,
+  GroupSettings,
+  GroupStatus,
+  GroupTroops,
+  InactiveVillages,
+} from '@testudo/protocol'
 import {
   and,
   count,
@@ -33,12 +39,13 @@ import {
   mapVillages,
   memberships,
   users,
+  villageTroopDays,
   villages,
 } from './db/schema.ts'
 import { botGuilds, botInviteUrl, guildMember, guildOptions } from './discord.ts'
 import { importStaleMaps } from './map/import.ts'
 import { roleOf, syncMemberships } from './memberships.ts'
-import { upkeepOf } from './units.ts'
+import { forceByDay, upkeepOf } from './units.ts'
 
 type SessionUser = NonNullable<Awaited<ReturnType<typeof sessionUser>>>
 
@@ -329,6 +336,21 @@ export const groupRoutes = new Hono<{ Variables: { user: SessionUser } }>()
       })
     }
     return c.json<GroupTroops>({ accounts: [...shown.values()] })
+  })
+  .get('/groups/:groupId/force', async (c) => {
+    const group = await groupOf(c.get('user').id, Number(c.req.param('groupId')))
+    if (!group) return c.json({ error: NOT_IN_GROUP }, 403)
+    if (group.role === 'member') return c.json({ error: NOT_LEADER }, 403)
+    const kept = await db
+      .select({
+        villageId: villageTroopDays.villageId,
+        day: villageTroopDays.day,
+        troops: villageTroopDays.troops,
+      })
+      .from(villageTroopDays)
+      .where(eq(villageTroopDays.groupId, group.id))
+      .orderBy(villageTroopDays.day)
+    return c.json<GroupForce>({ days: forceByDay(kept, new Date().toISOString().slice(0, 10)) })
   })
   .get('/groups/:groupId/tools/inactive', async (c) => {
     const group = await groupOf(c.get('user').id, Number(c.req.param('groupId')))

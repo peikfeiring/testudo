@@ -72,10 +72,17 @@ test('a member calls for defense for their own village, logs the troops they sen
     await expect(page.getByText('400 of 1,000 sent, 400 unverified')).toBeVisible()
 
     await page.getByRole('link', { name: 'Dashboard' }).click()
-    const row = page.getByRole('link', { name: /Sample Village \(12\|-34\)/ })
+    const row = page
+      .locator('section')
+      .filter({ has: page.getByRole('heading', { name: 'Active def calls' }) })
+      .getByRole('link', { name: /Sample Village \(12\|-34\)/ })
     await expect(row).toContainText('400 of 1,000 sent')
     await expect(row).toContainText('1 sending')
-    await page.getByRole('link', { name: /Sample Village/ }).click()
+    // The head of the dashboard counts down to the call that lands first, and leads to it.
+    const next = page.getByRole('link', { name: /Next landing/ })
+    await expect(next).toContainText(/0:5\d:\d\d/)
+    await expect(next).toContainText('Sample Village (12|-34)')
+    await next.click()
 
     await page.getByRole('button', { name: 'Remove' }).click()
     await expect(page.getByText('0 of 1,000 sent')).toBeVisible()

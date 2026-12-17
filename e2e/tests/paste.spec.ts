@@ -134,7 +134,7 @@ test('a member pastes their rally point: their villages are read and their troop
     await page.goto(WEB_URL)
     await expect(page.getByText('Villages: not read yet')).toBeVisible()
     await expect(
-      page.getByText('Your village list has not been read yet. Copy a page in the game and paste it under Send a game page.'),
+      page.getByText('Your village list has not been read yet. Copy a page in the game and paste it here.'),
     ).toBeVisible()
 
     const rallyPoint = gamePage(OWN_VILLAGE, reinforcement(0, 0))
@@ -147,14 +147,19 @@ test('a member pastes their rally point: their villages are read and their troop
     await expect(page.getByLabel('Paste a game page')).toHaveValue('')
 
     // 120 units that eat one crop each and 10 that eat two.
-    const row = page.getByRole('link', { name: /Other Village \(3\|4\)/ })
+    const row = page
+      .locator('section')
+      .filter({ has: page.getByRole('heading', { name: 'Active def calls' }) })
+      .getByRole('link', { name: /Other Village \(3\|4\)/ })
     await expect(row).toContainText('140 of 1,000 sent')
     await row.click()
     await expect(page.getByText('Verified', { exact: true })).toBeVisible()
 
-    // The member pastes the rally point again: the same troops are not counted twice.
+    // The member pastes the rally point again, this time without looking for the box:
+    // it is read all the same, and the same troops are not counted twice.
     await page.getByRole('link', { name: 'Dashboard' }).click()
-    await copyAndPaste(context, page, rallyPoint)
+    await expect(page.getByRole('status')).toHaveText('')
+    await copyAndPaste(context, page, rallyPoint, { intoBox: false })
     await expect(page.getByRole('status')).toHaveText(
       'Read Sample Player: 1 village and 1 reinforcement on the way.',
     )

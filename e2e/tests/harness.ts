@@ -9,9 +9,15 @@ export const WEB_URL = 'http://localhost:5173'
 const GAME_PAGE = 'http://game.example/build.php'
 
 // Copies a page the way a player does in the game, by selecting all of it and
-// copying, and pastes it into Testudo's dashboard. What Testudo gets is what the
-// browser puts on the clipboard for a copied page.
-export async function copyAndPaste(context: BrowserContext, dashboard: Page, html: string) {
+// copying, and pastes it into Testudo's dashboard: into its box, or wherever the
+// player happens to be on the dashboard. What Testudo gets is what the browser puts
+// on the clipboard for a copied page.
+export async function copyAndPaste(
+  context: BrowserContext,
+  dashboard: Page,
+  html: string,
+  { intoBox = true } = {},
+) {
   await context.route(GAME_PAGE, (route) => route.fulfill({ contentType: 'text/html', body: html }))
   const game = await context.newPage()
   await game.goto(GAME_PAGE)
@@ -19,7 +25,7 @@ export async function copyAndPaste(context: BrowserContext, dashboard: Page, htm
   await game.keyboard.press('ControlOrMeta+C')
   await game.close()
   await context.unroute(GAME_PAGE)
-  await dashboard.getByLabel('Paste a game page').focus()
+  if (intoBox) await dashboard.getByLabel('Paste a game page').focus()
   await dashboard.keyboard.press('ControlOrMeta+V')
 }
 

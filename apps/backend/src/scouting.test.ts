@@ -9,7 +9,7 @@ import { signIn } from './test/sign-in.ts'
 const run = crypto.randomUUID().slice(0, 8)
 const GUILD = `guild-${run}`
 
-const discord = vi.hoisted(() => ({ sendScoutReport: vi.fn() }))
+const discord = vi.hoisted(() => ({ sendScoutReport: vi.fn(), sendScoutRequest: vi.fn() }))
 
 // A made-up Discord server: everyone but the outsider is in it.
 vi.mock('./discord.ts', () => ({
@@ -117,6 +117,7 @@ beforeAll(async () => {
 
 beforeEach(async () => {
   discord.sendScoutReport.mockReset().mockResolvedValue('message-1')
+  discord.sendScoutRequest.mockReset().mockResolvedValue('message-2')
   await db.delete(scoutRequests).where(eq(scoutRequests.groupId, groupId))
   await db.update(groups).set({ scoutChannelId: 'c' }).where(eq(groups.id, groupId))
 })
@@ -162,6 +163,62 @@ test('a village has one request of a kind at a time, and the second asker is poi
   expect((await ask(other, { kind: 'defenses' })).status).toBe(201)
   expect((await ask(asker, { kind: 'defenses' })).status).toBe(409)
   expect((await open(asker)).map((wish) => wish.kind)).toEqual(['resources', 'defenses'])
+})
+
+test("a new request is posted in the group's channel for scout reports, with what to scout and who asks", async () => {
+  await db.update(groups).set({ scoutChannelId: 'scouts' }).where(eq(groups.id, groupId))
+
+  await ask(asker, { kind: 'defenses', note: 'before tonight' })
+
+  expect(discord.sendScoutRequest).toHaveBeenCalledExactlyOnceWith('scouts', {
+    embeds: [
+      expect.objectContaining({
+        title: 'Scouting wanted: Raven Rock (55|-66)',
+        description: 'Village of Ulf\n**To scout:** troops and defenses\n> before tonight',
+        footer: { text: 'Asked by asker' },
+      }),
+    ],
+    components: [
+      {
+        type: 1,
+        components: [
+          expect.objectContaining({
+            label: 'Open in Testudo',
+            url: expect.stringMatching(new RegExp(`/groups/${groupId}$`)),
+          }),
+        ],
+      },
+    ],
+  })
+})
+
+test('a request for a village the map does not know is posted by its coordinates alone', async () => {
+  await ask(asker, { x: 1, y: 2 })
+
+  const [, message] = discord.sendScoutRequest.mock.calls[0]!
+  expect(message.embeds[0]).toMatchObject({
+    title: 'Scouting wanted: Unknown village (1|2)',
+    description: '**To scout:** troops and resources',
+  })
+})
+
+test('a request is made all the same while Discord cannot be reached', async () => {
+  discord.sendScoutRequest.mockResolvedValueOnce(null)
+  expect((await ask(asker)).status).toBe(201)
+
+  discord.sendScoutRequest.mockRejectedValueOnce(new Error('Missing Access'))
+  expect((await ask(asker, { kind: 'defenses' })).status).toBe(201)
+
+  expect(await open(asker)).toHaveLength(2)
+})
+
+test('only a request that was made is posted', async () => {
+  await ask(asker)
+  await ask(other)
+  await ask(asker, { x: 401 })
+  await ask(outsider, { x: 3, y: 3 })
+
+  expect(discord.sendScoutRequest).toHaveBeenCalledOnce()
 })
 
 test('a request that does not say what to scout is refused', async () => {

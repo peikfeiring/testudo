@@ -51,8 +51,32 @@ export type IngestResult =
       // The calls that hold attacks from the page and wait for somebody to say how
       // much defense is needed.
       drafts?: number[]
+      // Villages for which the page gave troops while leaving some out, where
+      // troops are already kept. Those given replace those kept only if the player
+      // says so.
+      troopsToConfirm?: TroopsToConfirm[]
     }
   | { synced: false; reason: 'no_group' | 'account_not_on_map' }
+
+// The troops kept for a village, wherever they are, with their crop upkeep and when
+// a pasted page gave them. Partial: the page left some out, so the village has at
+// least these.
+export type KeptTroops = {
+  units: Record<string, number>
+  upkeep: number
+  readAt: string
+  partial: boolean
+}
+
+export type TroopsToConfirm = {
+  // The village as Testudo numbers it, which is how the player's answer names it.
+  villageId: number
+  name: string
+  x: number
+  y: number
+  kept: KeptTroops
+  given: { units: Record<string, number>; upkeep: number }
+}
 
 // What the web UI sends when a parser could not read a pasted game page, so that a
 // game update that breaks one is noticed. It names the page and carries nothing
@@ -221,15 +245,8 @@ export type GroupTroops = {
       name: string
       x: number
       y: number
-      // The troops that belong to the village, wherever they are, with their crop
-      // upkeep and when a pasted page last gave them. Partial: the page left some
-      // out, so the village has at least these. Null: never read.
-      troops: {
-        units: Record<string, number>
-        upkeep: number
-        readAt: string
-        partial: boolean
-      } | null
+      // Null: never read.
+      troops: KeptTroops | null
     }[]
   }[]
 }

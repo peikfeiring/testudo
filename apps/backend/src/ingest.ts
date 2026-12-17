@@ -1,6 +1,12 @@
 import { gameworldFromUrl } from '@testudo/parsers'
-import type { Capture, IngestResult, Parser, ParserFailure } from '@testudo/protocol'
-import { and, eq, gt, gte, inArray, isNull, notInArray, or, sql } from 'drizzle-orm'
+import type {
+  Capture,
+  IngestResult,
+  Parser,
+  ParserFailure,
+  TroopsToConfirm,
+} from '@testudo/protocol'
+import { and, eq, gt, gte, inArray, notInArray, or, sql } from 'drizzle-orm'
 import { Hono } from 'hono'
 import { sessionUser } from './auth.ts'
 import { publishCall } from './calls.ts'
@@ -98,6 +104,14 @@ function areAttacks(attacks: unknown, own: Capture['ownPlayer']) {
   return true
 }
 
+// Troops by the game's names for the units a player can have, with none left at zero.
+const areUnits = (units: unknown): units is Record<string, number> =>
+  typeof units === 'object' &&
+  units !== null &&
+  !Array.isArray(units) &&
+  upkeepOf(units as Record<string, number>) !== null &&
+  Object.values(units).every((count) => isAmong(count, 1, MAX_UNITS))
+
 // A page gives the troops of the account's own villages, and of each once.
 function areTroops(troops: unknown, own: Capture['ownPlayer']) {
   if (!Array.isArray(troops) || troops.length > MAX_VILLAGES) return false
@@ -109,9 +123,7 @@ function areTroops(troops: unknown, own: Capture['ownPlayer']) {
       return false
     }
     given.add(villageId!)
-    if (typeof units !== 'object' || units === null || Array.isArray(units)) return false
-    if (upkeepOf(units) === null) return false
-    if (!Object.values(units).every((count) => isAmong(count, 1, MAX_UNITS))) return false
+    if (!areUnits(units)) return false
   }
   return true
 }
@@ -220,6 +232,34 @@ export const ingest = new Hono()
     if (row!.count === 1) console.error('a parser failed in a way not seen before', failure)
     return c.body(null, 204)
   })
+  // The player's answer to troops that a page gave while leaving some out: they
+  // replace what is kept for the village. Whoever plays the account may say so.
+  .post('/troops', async (c) => {
+    const user = await sessionUser(c)
+    if (!user) return c.json({ error: 'unauthenticated' }, 401)
+    const { villageId, units } = (await c.req.json().catch(() => null)) ?? {}
+    if (!Number.isInteger(villageId) || !areUnits(units)) {
+      return c.json({ error: 'malformed troops' }, 400)
+    }
+    const [played] = await db
+      .select({ id: villages.id })
+      .from(villages)
+      .innerJoin(
+        accountUsers,
+        and(eq(accountUsers.accountId, villages.accountId), eq(accountUsers.userId, user.id)),
+      )
+      .innerJoin(
+        memberships,
+        and(eq(memberships.groupId, villages.groupId), eq(memberships.userId, user.id)),
+      )
+      .where(eq(villages.id, villageId))
+    if (!played) return c.json({ error: 'not_your_village' }, 403)
+    await db
+      .update(villages)
+      .set({ troops: units, troopsReadAt: new Date(), troopsPartial: true })
+      .where(eq(villages.id, villageId))
+    return c.body(null, 204)
+  })
   .post('/', async (c) => {
   const user = await sessionUser(c)
   if (!user) return c.json({ error: 'unauthenticated' }, 401)
@@ -262,6 +302,7 @@ export const ingest = new Hono()
 
   const callsToUpdate = new Set<number>()
   const drafts = new Set<number>()
+  const troopsToConfirm: TroopsToConfirm[] = []
   await db.transaction(async (tx) => {
     const [account] = await tx
       .insert(accounts)
@@ -312,18 +353,33 @@ export const ingest = new Hono()
           set: read,
         })
       // Troops from a page that left some out are fewer than the village has. They
-      // stand until a page gives them all, and never replace what such a page gave.
+      // are better than none, but whether they replace troops already kept is for
+      // the player to say.
       if (owned?.partial) {
-        await tx
-          .update(villages)
-          .set({ troops: owned.units, troopsReadAt: readAt, troopsPartial: true })
-          .where(
-            and(
-              eq(villages.accountId, accountId),
-              eq(villages.travianVillageId, village.id),
-              or(isNull(villages.troops), villages.troopsPartial),
-            ),
-          )
+        const [kept] = await tx
+          .select()
+          .from(villages)
+          .where(and(eq(villages.accountId, accountId), eq(villages.travianVillageId, village.id)))
+        if (kept!.troops && kept!.troopsReadAt) {
+          troopsToConfirm.push({
+            villageId: kept!.id,
+            name,
+            x,
+            y,
+            kept: {
+              units: kept!.troops,
+              upkeep: upkeepOf(kept!.troops) ?? 0,
+              readAt: kept!.troopsReadAt.toISOString(),
+              partial: kept!.troopsPartial,
+            },
+            given: { units: owned.units, upkeep: upkeepOf(owned.units) ?? 0 },
+          })
+        } else {
+          await tx
+            .update(villages)
+            .set({ troops: owned.units, troopsReadAt: readAt, troopsPartial: true })
+            .where(eq(villages.id, kept!.id))
+        }
       }
     }
 
@@ -482,5 +538,6 @@ export const ingest = new Hono()
     account: ownPlayer.name,
     scoutReport,
     drafts: drafts.size > 0 ? [...drafts] : undefined,
+    troopsToConfirm: troopsToConfirm.length > 0 ? troopsToConfirm : undefined,
   })
 })

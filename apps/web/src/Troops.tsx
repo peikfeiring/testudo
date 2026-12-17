@@ -32,8 +32,8 @@ export function Troops({ group }: { group: Group }) {
           game pages sent on the dashboard: the troops tab of the village statistics gives every
           village at once, and a village's rally point gives that village, as long as no filter
           is chosen on it. A rally point with a long list of movements shows only some of them.
-          The troops it gives are then marked as not all counted, and they never replace troops
-          that the statistics gave.
+          The troops it gives are then marked as not all counted, and where troops are already
+          kept for the village, whoever pastes it is asked which to keep.
         </p>
         {troops?.accounts.length === 0 && (
           <div className="card">

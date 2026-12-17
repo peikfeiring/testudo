@@ -1,4 +1,4 @@
-import type { DefCall, GroupStatus } from '@testudo/protocol'
+import type { DefCall, GroupStatus, TroopsToConfirm } from '@testudo/protocol'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { amount, coordinates, Countdown, Progress, Wall } from './callParts.tsx'
 import { Shields } from './Formation.tsx'
@@ -7,6 +7,7 @@ import { sendPastedPage, type Pasted } from './paste.ts'
 import { readiness, span, type Check } from './readiness.ts'
 import { Link } from './route.tsx'
 import { ScoutRequests } from './Scouting.tsx'
+import { namedUnits } from './units.ts'
 
 const REFRESH_MS = 10_000
 
@@ -61,11 +62,86 @@ function pastedText(pasted: Pasted, gameworld: string) {
   const owned = pasted.villageTroopsUnread
     ? ' The troops of the villages could not be read, and the problem was reported.'
     : pasted.villageTroopsPartial
-      ? " The rally point lists only some of its troop movements, so not all of the village's troops could be counted. The troops tab of the village statistics gives them all."
+      ? " The rally point lists only some of its troop movements, so not all of the village's troops could be counted." +
+        (result.troopsToConfirm
+          ? ' Say below whether they replace the troops kept for the village.'
+          : ' The troops tab of the village statistics gives them all.')
       : pasted.troopVillages > 0
         ? ` The troops of ${plural(pasted.troopVillages, 'village')} were read.`
         : ''
   return `Read ${account}: ${plural(pasted.villages, 'village')}${troops}.${owned}${scouted}${attacks}`
+}
+
+// Troops that a page gave while leaving some out, beside those kept for the village,
+// for the player to say which stand.
+function TroopsChoice({
+  choice: { villageId, name, kept, given },
+  onChosen,
+}: {
+  choice: TroopsToConfirm
+  onChosen: (said: string) => void
+}) {
+  async function update() {
+    const res = await fetch('/api/ingest/troops', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ villageId, units: given.units }),
+    }).catch(() => null)
+    onChosen(
+      res?.ok
+        ? `The troops of ${name} were updated.`
+        : `The troops of ${name} could not be updated. Paste the page again.`,
+    )
+  }
+
+  const figures = [
+    ...namedUnits({ ...kept.units, ...given.units }).map(({ unit, name }) => ({
+      name,
+      kept: kept.units[unit] ?? 0,
+      given: given.units[unit] ?? 0,
+    })),
+    { name: 'Upkeep', kept: kept.upkeep, given: given.upkeep },
+  ]
+  return (
+    <div className="troops-choice">
+      <table>
+        <caption>Troops of {name}</caption>
+        <thead>
+          <tr>
+            <td />
+            <th scope="col">
+              Kept{kept.partial && ', not all'}
+              <small>read {span(Date.now() - Date.parse(kept.readAt))} ago</small>
+            </th>
+            <th scope="col">
+              This page
+              <small>not all counted</small>
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {figures.map((figure) => (
+            <tr key={figure.name} data-differs={figure.kept !== figure.given}>
+              <th scope="row">{figure.name}</th>
+              <td>{amount(figure.kept)}</td>
+              <td>{amount(figure.given)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <div className="form-actions">
+        <button className="button button-small" onClick={() => void update()}>
+          Update to this page
+        </button>
+        <button
+          className="button-quiet button-small"
+          onClick={() => onChosen(`The troops of ${name} were kept as they were.`)}
+        >
+          Keep
+        </button>
+      </div>
+    </div>
+  )
 }
 
 // Travian forbids any tool to read the game itself, in the browser or out of it.
@@ -82,6 +158,7 @@ function SendPage({
 }) {
   const [said, setSaid] = useState('')
   const [drafts, setDrafts] = useState<number[]>([])
+  const [choices, setChoices] = useState<TroopsToConfirm[]>([])
   const panel = useRef<HTMLElement>(null)
 
   // A paste anywhere on the dashboard is a game page being sent, so nobody has to
@@ -95,10 +172,14 @@ function SendPage({
         event.clipboardData.getData('text/html') || event.clipboardData.getData('text/plain')
       setSaid('Reading')
       setDrafts([])
+      setChoices([])
       panel.current?.scrollIntoView({ block: 'nearest' })
       const sent = await sendPastedPage(html, group.gameworld)
       setSaid(pastedText(sent, group.gameworld))
-      if (sent.outcome === 'sent' && sent.result.synced) setDrafts(sent.result.drafts ?? [])
+      if (sent.outcome === 'sent' && sent.result.synced) {
+        setDrafts(sent.result.drafts ?? [])
+        setChoices(sent.result.troopsToConfirm ?? [])
+      }
       onSent()
     }
     const listener = (event: ClipboardEvent) => void pasted(event)
@@ -142,6 +223,16 @@ function SendPage({
             <Link key={callId} className="button button-small" to={`/calls/${callId}`}>
               Call for defense
             </Link>
+          ))}
+          {choices.map((choice) => (
+            <TroopsChoice
+              key={choice.villageId}
+              choice={choice}
+              onChosen={(chosen) => {
+                setSaid(chosen)
+                setChoices((open) => open.filter((other) => other !== choice))
+              }}
+            />
           ))}
           <details className="hint">
             <summary>What each page brings</summary>

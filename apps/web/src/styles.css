@@ -503,6 +503,77 @@ main > .dash {
   background: var(--brass);
 }
 
+.paste-send .button-quiet {
+  border-color: color-mix(in srgb, var(--surface) 45%, transparent);
+  color: var(--surface);
+}
+
+.paste-send .button-quiet:hover {
+  border-color: var(--surface);
+}
+
+.troops-choice {
+  margin-block: 0.75rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid color-mix(in srgb, var(--surface) 25%, transparent);
+}
+
+.troops-choice table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9375rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.troops-choice caption {
+  margin-bottom: 0.5rem;
+  font-weight: 650;
+  text-align: left;
+}
+
+.troops-choice th,
+.troops-choice td {
+  padding: 0.125rem 0;
+  font-weight: 400;
+  text-align: right;
+}
+
+.troops-choice th[scope='row'] {
+  text-align: left;
+}
+
+.troops-choice thead th {
+  padding-bottom: 0.375rem;
+  color: var(--brass-light);
+  font-stretch: 75%;
+  font-weight: 700;
+  font-size: 0.75rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  vertical-align: top;
+}
+
+.troops-choice small {
+  display: block;
+  color: color-mix(in srgb, var(--surface) 80%, transparent);
+  font-weight: 500;
+  font-size: 0.75rem;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.troops-choice tr[data-differs='true'] td {
+  font-weight: 700;
+}
+
+.troops-choice .form-actions {
+  margin-top: 0.75rem;
+}
+
+.troops-choice .button {
+  margin-top: 0;
+}
+
 .paste-send .hint {
   margin-top: 0.25rem;
   color: color-mix(in srgb, var(--surface) 80%, transparent);

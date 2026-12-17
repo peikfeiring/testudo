@@ -136,7 +136,7 @@ test('a member pastes the troops of their villages: they see their own, a def le
   }
 })
 
-test('a rally point that lists only some of its movements gives troops marked as not all counted', async ({
+test('a rally point that lists only some of its movements gives troops marked as not all counted, and asks before they replace others', async ({
   context,
   page,
 }) => {
@@ -150,31 +150,55 @@ test('a rally point that lists only some of its movements gives troops marked as
     )
     await user.signIn(context)
     const first = { id: 31, name: 'First', x: 1, y: 1, counts: ['200', ...UNITS.slice(1).map(() => '0')] }
+    const village = page.getByRole('list', { name: 'Villages of Sample Player' }).getByRole('listitem')
+    const choice = page.getByRole('table', { name: 'Troops of First' })
+    const notAll =
+      "Read Sample Player: 1 village. The rally point lists only some of its troop movements, so not all of the village's troops could be counted."
 
     await page.goto(WEB_URL)
-    // The heading counts three lists of troops and the page shows one.
+    // The heading counts three lists of troops and the page shows one. No troops are
+    // kept for the village yet, so these are.
     await copyAndPaste(context, page, rallyPoint(first, 3))
     await expect(page.getByRole('status')).toHaveText(
-      "Read Sample Player: 1 village. The rally point lists only some of its troop movements, so not all of the village's troops could be counted. The troops tab of the village statistics gives them all.",
+      `${notAll} The troops tab of the village statistics gives them all.`,
     )
+    await expect(choice).toBeHidden()
     await page.getByRole('link', { name: 'Troops' }).click()
-    const village = page.getByRole('list', { name: 'Villages of Sample Player' }).getByRole('listitem')
     await expect(village).toContainText('At least 200 upkeep, read under a minute ago')
     await expect(village).toContainText('Not all counted')
     await expect(village).toContainText('200 Legionnaire')
 
-    // The village statistics give all of them, and a rally point like the first does not take that away.
+    // The village statistics give all of them.
     await page.getByRole('link', { name: 'Dashboard' }).click()
     await copyAndPaste(context, page, statistics([{ ...first, counts: ['350', ...first.counts.slice(1)] }]))
     await expect(page.getByRole('status')).toHaveText(
       'Read Sample Player: 1 village. The troops of 1 village were read.',
     )
+
+    // After which a rally point like the first is shown beside them, and changes
+    // nothing if the player keeps what there was.
     await copyAndPaste(context, page, rallyPoint(first, 3))
-    await expect(page.getByRole('status')).toContainText('lists only some of its troop movements')
+    await expect(page.getByRole('status')).toHaveText(
+      `${notAll} Say below whether they replace the troops kept for the village.`,
+    )
+    await expect(choice.getByRole('row', { name: /Legionnaire/ })).toHaveText(/Legionnaire\s*350\s*200/)
+    await expect(choice.getByRole('row', { name: /Upkeep/ })).toHaveText(/Upkeep\s*350\s*200/)
+    await page.getByRole('button', { name: 'Keep' }).click()
+    await expect(page.getByRole('status')).toHaveText('The troops of First were kept as they were.')
+    await expect(choice).toBeHidden()
     await page.getByRole('link', { name: 'Troops' }).click()
     await expect(village).toContainText('350 upkeep, read under a minute ago')
-    await expect(village).toContainText('350 Legionnaire')
     await expect(village).not.toContainText('Not all counted')
+
+    // Or replaces them if the player says so.
+    await page.getByRole('link', { name: 'Dashboard' }).click()
+    await copyAndPaste(context, page, rallyPoint(first, 3))
+    await page.getByRole('button', { name: 'Update to this page' }).click()
+    await expect(page.getByRole('status')).toHaveText('The troops of First were updated.')
+    await expect(choice).toBeHidden()
+    await page.getByRole('link', { name: 'Troops' }).click()
+    await expect(village).toContainText('At least 200 upkeep, read under a minute ago')
+    await expect(village).toContainText('Not all counted')
   } finally {
     await user.remove()
   }

@@ -119,36 +119,61 @@ test('the troops a page gives are kept per village with the time, and a page tha
   ])
 })
 
-test('troops from a page that left some out stand until a page gives them all, and never replace what such a page gave', async () => {
+test('troops from a page that left some out are kept where there are none, and otherwise only when the player says so', async () => {
   await db
     .update(villages)
     .set({ troops: null, troopsReadAt: null })
     .where(eq(villages.groupId, groupId))
+  const confirm = async (user: { id: string }, villageId: unknown, units: unknown) =>
+    (await request(user, 'POST', '/ingest/troops', { villageId, units })).status
 
   // A rally point that cut its list short: better than nothing, and marked.
-  await paste(player, aldric, [{ villageId: 10, units: { u1: 50 }, partial: true }])
+  const first = await paste(player, aldric, [{ villageId: 10, units: { u1: 50 }, partial: true }])
+  expect(await first.json()).not.toHaveProperty('troopsToConfirm')
   expect(await partial()).toEqual([
     { troops: { u1: 50 }, partial: true },
     { troops: null, partial: false },
   ])
-  // The next such page is newer, and as good.
-  await paste(player, aldric, [{ villageId: 10, units: { u1: 60 }, partial: true }])
-  expect((await partial())[0]).toEqual({ troops: { u1: 60 }, partial: true })
 
-  // The village statistics give them all.
-  await paste(player, aldric, [
+  // The next such page changes nothing, and comes back beside what is kept.
+  const second = await paste(player, aldric, [{ villageId: 10, units: { u1: 60, u4: 2 }, partial: true }])
+  const [asked] = (await second.json()).troopsToConfirm
+  expect(asked).toEqual({
+    villageId: expect.any(Number),
+    name: 'Hold',
+    x: 1,
+    y: 1,
+    kept: { units: { u1: 50 }, upkeep: 50, readAt: expect.any(String), partial: true },
+    given: { units: { u1: 60, u4: 2 }, upkeep: 64 },
+  })
+  expect((await partial())[0]).toEqual({ troops: { u1: 50 }, partial: true })
+
+  // Only somebody who plays the account says that it replaces them.
+  expect(await confirm(other, asked.villageId, { u1: 60, u4: 2 })).toBe(403)
+  expect(await confirm(outsider, asked.villageId, { u1: 60, u4: 2 })).toBe(403)
+  expect(await confirm(player, asked.villageId, { u31: 5 })).toBe(400)
+  expect(await confirm(player, 'Hold', { u1: 60 })).toBe(400)
+  expect((await partial())[0]).toEqual({ troops: { u1: 50 }, partial: true })
+  expect(await confirm(sitter, asked.villageId, { u1: 60, u4: 2 })).toBe(204)
+  expect((await partial())[0]).toEqual({ troops: { u1: 60, u4: 2 }, partial: true })
+  expect((await stored())[0]!.troopsReadAt).toSatisfy(justNow)
+
+  // The village statistics give them all, and replace without asking.
+  const whole = await paste(player, aldric, [
     { villageId: 10, units: { u1: 90 } },
     { villageId: 11, units: {} },
   ])
+  expect(await whole.json()).not.toHaveProperty('troopsToConfirm')
   expect(await partial()).toEqual([
     { troops: { u1: 90 }, partial: false },
     { troops: {}, partial: false },
   ])
-  const whole = await stored()
 
-  // After which a page that left some out says nothing worth keeping.
-  await paste(player, aldric, [{ villageId: 10, units: { u1: 60 }, partial: true }])
-  expect(await stored()).toEqual(whole)
+  // A page that left some out is then asked about as well.
+  const third = await paste(player, aldric, [{ villageId: 10, units: { u1: 60 }, partial: true }])
+  expect((await third.json()).troopsToConfirm).toMatchObject([
+    { name: 'Hold', kept: { units: { u1: 90 }, partial: false }, given: { units: { u1: 60 } } },
+  ])
   expect((await partial())[0]).toEqual({ troops: { u1: 90 }, partial: false })
 })
 

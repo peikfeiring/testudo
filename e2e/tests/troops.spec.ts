@@ -106,7 +106,15 @@ test('a member pastes the troops of their villages: they see their own, a def le
     // 1,293 units that eat one crop each, and the hero, who eats six.
     await expect(mine.nth(0)).toContainText('First (1|1)')
     await expect(mine.nth(0)).toContainText('1,299 upkeep, read under a minute ago')
-    await expect(mine.nth(0)).toContainText('1,250 Legionnaire · 40 Praetorian · 3 Settler · 1 Hero')
+    // Each unit is a drawing with its count, and its name for whoever cannot see the drawing.
+    await expect(mine.nth(0).locator('.unit-count')).toHaveText([
+      '1,250 Legionnaire',
+      '40 Praetorian',
+      '3 Settler',
+      '1 Hero',
+    ])
+    await mine.nth(0).locator('.unit-count').first().hover()
+    await expect(mine.nth(0).locator('.unit-count').first()).toHaveAttribute('data-name', 'Legionnaire')
     await expect(mine.nth(1)).toContainText('Second (2|2)')
     await expect(mine.nth(1)).toContainText('No troops')
     await expect(page.getByText('Another Player')).toBeHidden()

@@ -671,13 +671,6 @@ main > .dash {
   margin: 0;
 }
 
-.section-note {
-  color: var(--muted);
-  font-stretch: 75%;
-  font-size: 0.875rem;
-  text-align: right;
-}
-
 .count {
   margin-left: 0.25rem;
   color: var(--ink);

@@ -54,7 +54,6 @@ export function Settings({ onChanged }: { onChanged: () => void }) {
           Dashboard
         </Link>
         <h1 className="headline">Settings</h1>
-        <p className="lede">Only you, the owner of this Testudo, can open this page.</p>
       </header>
 
       <section className="section">

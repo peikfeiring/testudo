@@ -32,10 +32,9 @@ export function Troops({ group }: { group: Group }) {
       <header className="page-head">
         <h1 className="headline">Troops</h1>
         <p className="lede">
-          {group.name} on {group.gameworld}.{' '}
-          {!leads
-            ? 'Your troops are shown to you and to the def leaders and admins of the group.'
-            : 'You see the troops of every account because you lead the defense of the group. A member sees only their own.'}
+          {group.name} on {group.gameworld}.
+          {!leads &&
+            ' Your troops are shown to you and to the def leaders and admins of the group.'}
         </p>
       </header>
       {days.length > 0 && (
@@ -45,7 +44,7 @@ export function Troops({ group }: { group: Group }) {
             The attack and defense of all the troops kept for the group's villages, as the game
             gives them for each unit: without heroes, smithy upgrades and walls. A village counts
             from the day its troops were first read, so the lines also rise when more villages
-            are read. Only def leaders and admins see this.
+            are read.
           </p>
           <div className="charts">
             <div className="card card-body">

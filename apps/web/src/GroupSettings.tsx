@@ -92,7 +92,7 @@ export function GroupSettings({ group, userId }: { group: Group; userId: number 
         <p className="lede">
           {settings === null
             ? `Only an admin of ${group.name} can open this page.`
-            : `${group.name}. Only its admins can open this page.`}
+            : `${group.name} on ${group.gameworld}.`}
         </p>
       </header>
 

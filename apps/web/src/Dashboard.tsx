@@ -466,12 +466,9 @@ export function Dashboard({
 
           {status?.departures && status.departures.length > 0 && (
             <section className="section">
-              <div className="section-head">
-                <h2 className="section-title">
-                  Left the alliance <span className="count">{status.departures.length}</span>
-                </h2>
-                <span className="section-note">Only def leaders and admins see this</span>
-              </div>
+              <h2 className="section-title">
+                Left the alliance <span className="count">{status.departures.length}</span>
+              </h2>
               <div className="card">
                 <ul className="rows">
                   {status.departures.map((departure) => (

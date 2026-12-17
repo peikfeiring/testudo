@@ -7,9 +7,9 @@ import { sessionUser } from './auth.ts'
 import { between, MAX_COORDINATE, NOT_IN_GROUP, roleIn, whole } from './calls.ts'
 import { db } from './db/client.ts'
 import { groups, mapVillages, memberships, scoutRequests, users } from './db/schema.ts'
-import { sendScoutReport } from './discord.ts'
+import { sendScoutReport, sendScoutRequest } from './discord.ts'
 import { roleOf, syncMembershipsIfStale } from './memberships.ts'
-import { scoutReportMessage } from './scout-message.ts'
+import { scoutReportMessage, scoutRequestMessage } from './scout-message.ts'
 
 type SessionUser = NonNullable<Awaited<ReturnType<typeof sessionUser>>>
 
@@ -191,6 +191,17 @@ export const scouting = new Hono<{
       )
     }
     const [request] = await loadRequests(eq(scoutRequests.id, created.id))
+    // The request is on the dashboard either way, so Discord being down, or the bot
+    // lacking a permission, does not undo it.
+    try {
+      const [group] = await db
+        .select({ channelId: groups.scoutChannelId })
+        .from(groups)
+        .where(eq(groups.id, groupId))
+      await sendScoutRequest(group!.channelId, scoutRequestMessage(request!))
+    } catch (error) {
+      console.error(`scouting request ${created.id}: it was not posted in Discord`, error)
+    }
     return c.json(request, 201)
   })
   // The rest is about one request, which has to be in a group the user belongs to.

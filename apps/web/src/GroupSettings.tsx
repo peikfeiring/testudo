@@ -215,8 +215,9 @@ export function GroupSettings({ group, userId }: { group: Group; userId: number 
                   ))}
                 </select>
                 <span className="field-hint">
-                  When a member pastes a scout report on a village somebody asked about, the bot
-                  posts it here and mentions whoever asked.
+                  The bot posts each new scouting request here. When a member pastes a scout report
+                  on a village somebody asked about, the bot posts it here too and mentions whoever
+                  asked.
                 </span>
               </label>
               <div className="form-actions">

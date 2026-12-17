@@ -113,10 +113,10 @@ export function Privacy() {
               roles.
             </li>
             <li>
-              <strong>Your alliance's Discord server.</strong> The bot posts def calls and scout
-              reports in the channels the admins picked. It mentions you on a call when you are
-              marked as a defender and one of your villages is near. Whoever can read those
-              channels reads the posts.
+              <strong>Your alliance's Discord server.</strong> The bot posts def calls, scouting
+              requests and scout reports in the channels the admins picked. It mentions you on a
+              call when you are marked as a defender and one of your villages is near. Whoever can
+              read those channels reads the posts.
             </li>
             <li>
               <strong>Other alliances</strong> see nothing. Each group is one alliance on one

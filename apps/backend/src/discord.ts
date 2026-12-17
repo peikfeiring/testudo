@@ -95,6 +95,13 @@ export async function sendScoutReport(
   return sent.id
 }
 
+// Posts a new scouting request, and mentions nobody. Returns the id of the posted
+// message, or null when no bot is running.
+export async function sendScoutRequest(channelId: string, message: CallMessage) {
+  if (!bot.isReady()) return null
+  return (await (await textChannel(channelId)).send(message)).id
+}
+
 export async function editCallMessage(channelId: string, messageId: string, message: CallMessage) {
   if (!bot.isReady()) return
   await (await textChannel(channelId)).messages.edit(messageId, message)

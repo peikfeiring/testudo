@@ -256,7 +256,8 @@ Owner tasks:
 
 Built:
 
-- A member asks for a village to be scouted, by its coordinates and with an optional note. The request is listed on the group's dashboard. It is not posted in Discord.
+- A member asks for a village to be scouted, by its coordinates and with an optional note. The request is listed on the group's dashboard.
+- A new request is posted in the group's channel for scout reports, with the village, what to scout, the note and who asks, and a button that opens the dashboard. Nobody is mentioned. Asked for by the owner on 2026-12-17. The post is not changed afterwards: it does not say who scouts, nor that the request was cancelled. When it cannot be posted, the request is on the dashboard all the same and the asker is not told.
 - The asker chooses what to scout, troops and resources or troops and defenses, as the game sends scouts for one or the other. Nothing is chosen for them. Asked for by the owner on 2026-12-16.
 - A village has one open request of each kind at a time.
 - A member says "I'll scout it" on a request, and the group sees who. One member at a time, and they can step back.

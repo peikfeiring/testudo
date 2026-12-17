@@ -158,9 +158,9 @@ export function NewScoutRequest({ group }: { group: Group }) {
         </Link>
         <h1 className="headline">Request scouting</h1>
         <p className="lede">
-          {group.name} on {group.gameworld}. The request is listed on the dashboard, where a member
-          can say they will scout it. When somebody pastes their scout report on the village into
-          Testudo, it is posted in Discord with a mention of you.
+          {group.name} on {group.gameworld}. The request is posted in Discord and listed on the
+          dashboard, where a member can say they will scout it. When somebody pastes their scout
+          report on the village into Testudo, it is posted in Discord with a mention of you.
         </p>
       </header>
       <section className="section">

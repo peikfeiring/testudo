@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { amount, coordinates } from './callParts.tsx'
 import type { Group } from './Groups.tsx'
 import { span } from './readiness.ts'
+import { UnitIcon } from './UnitIcon.tsx'
 import { namedUnits } from './units.ts'
 
 export function Troops({ group }: { group: Group }) {
@@ -68,9 +69,13 @@ export function Troops({ group }: { group: Group }) {
                       <span className="troops">
                         {village.troops.upkeep === 0
                           ? 'No troops'
-                          : namedUnits(village.troops.units)
-                              .map(({ count, name }) => `${amount(count)} ${name}`.replaceAll(' ', '\u00a0'))
-                              .join(' · ')}
+                          : namedUnits(village.troops.units).map(({ unit, count, name, glyph }) => (
+                              <span key={unit} className="unit-count" data-name={name}>
+                                <UnitIcon glyph={glyph} />
+                                {amount(count)}
+                                <span className="visually-hidden"> {name}</span>
+                              </span>
+                            ))}
                       </span>
                     </>
                   ) : (
